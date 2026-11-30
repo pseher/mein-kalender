@@ -12,7 +12,7 @@
 @font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/app/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
 </style>
 <script src="/app/supabase.js"></script>
-<script>window.MK_CFG = {"supabaseUrl":"https://vhwajjbrpibdurlovrrz.supabase.co","supabaseKey":"sb_publishable_wOU5-8_B56PuRY1vc0xORw_KN06k_45","workerUrl":"https://mein-kalender-ki.pseher.workers.dev","googleClientId":"566791454009-5a0uge7bp0841v6spfp4sipvhdn2t7vh.apps.googleusercontent.com"}; window.MK_BUILD = "20261130172742";</script>
+<script>window.MK_CFG = {"supabaseUrl":"https://vhwajjbrpibdurlovrrz.supabase.co","supabaseKey":"sb_publishable_wOU5-8_B56PuRY1vc0xORw_KN06k_45","workerUrl":"https://mein-kalender-ki.pseher.workers.dev","googleClientId":"566791454009-5a0uge7bp0841v6spfp4sipvhdn2t7vh.apps.googleusercontent.com"}; window.MK_BUILD = "20261130232707";</script>
 <script>
 // =================== Eigene App: Ersatz für die claude.ai-Schnittstellen ===================
 // Stellt window.claude.use(...) mit denselben Formen bereit, die der Kalender aus dem Artefakt kennt:
@@ -4930,7 +4930,7 @@ function showEvent(o) {
   if (st.length) item("Schule", st[0], 1);
   const id = esc(e.id);
   const rq = placeOf(e) || (e.stays || [])[0]?.adr || "", shared = effTo(e).length;
-  const acts = actionBar({ edit: canWrite && `data-edit="${id}"`, move: canWrite && !["birthday", "anniversary"].includes(e.type) && `data-move="${id}"`, share: `data-sharepick="${id}|${iso(o.a)}"`, shareLbl: shared ? "Geteilt" : "Teilen", route: rq,
+  const acts = actionBar({ edit: canWrite && `data-edit="${id}"`, move: canWrite && !["birthday", "anniversary"].includes(e.type) && `data-move="${id}|${iso(o.a)}"`, share: `data-sharepick="${id}|${iso(o.a)}"`, shareLbl: shared ? "Geteilt" : "Teilen", route: rq,
     more: [gResend.replace('class="btn ghost small"', ""), ["trip", "termin", "urlaub"].includes(e.type) && !isT ? `<button type="button" data-pack="${id}">🎒 ${packLabel(e)}${e.packlist.length ? ` · ${e.packlist.filter(x => x.d).length}/${e.packlist.length} erledigt` : ""}</button>` : "",
       ""], del: canWrite && `data-del="${id}|${iso(o.a)}"` });
   const packRow = isT ? `<button type="button" class="tcard tpack" data-pack="${id}"><span>🎒 <b>${esc(packLabel(e))}</b></span><span>${e.packlist.length ? `${e.packlist.filter(x => x.d).length}/${e.packlist.length} erledigt` : "anlegen"} ›</span></button>` : "";
@@ -5406,14 +5406,22 @@ function gCalOptions(cur) {
 }
 
 // =================== Verschieben & Löschen ===================
-function startMove(e) {
-  moving = e; closeSheet();
+// Serie verschieben: nur diesen Termin (wird zur Ausnahme + Einzeltermin) oder die ganze Serie
+function moveChoice(btn, e, a) {
+  btn.hidden = true; btn.closest(".actbar, .actlist, details")?.parentElement?.querySelector(".delch")?.remove();
+  const b = (m, t, cls = "ghost") => `<button type="button" class="btn ${cls} small" data-movex="${m}|${e.id}|${a}">${t}</button>`;
+  (btn.closest(".actbar") || btn).insertAdjacentHTML("afterend", `<div class="delch" role="group" aria-label="Serie verschieben"><p>Das ist ein Serientermin. Was soll verschoben werden?</p>
+    ${b("one", `Nur diesen (${fmt(parseIso(a))})`, "accent")}${b("all", "Ganze Serie")}<button type="button" class="link" data-movex="no|${e.id}|${a}">Abbrechen</button></div>`);
+}
+function startMove(e, opt = {}) {
+  moving = e; moving.mv = opt; closeSheet();
   if (e.gocc) { e.a = e.gocc.a; e.title = e.gocc.ev.title; e.type = "google"; }
-  $("move-txt").textContent = `Tippe auf den neuen Tag – „${evName(e)}“`; try { goPage?.("p1", false); } catch {}
+  $("move-txt").textContent = `Tippe auf den neuen Tag – „${evName(e)}“${opt.one ? ` (nur ${fmt(opt.occA)})` : opt.occA ? " (ganze Serie)" : ""}`; try { goPage?.("p1", false); } catch {}
+  const from = opt.occA || e.a;
   $("movebar").hidden = false; $("add-btn").hidden = true;
-  if (view === "two") setTwo(e.a);
+  if (view === "two") setTwo(from);
   else { if (view !== "month") setView("month");
-    const mi = MONTHS.findIndex(x => x.y === e.a.getFullYear() && x.m === e.a.getMonth()); if (mi >= 0) setMonth(mi); }
+    const mi = MONTHS.findIndex(x => x.y === from.getFullYear() && x.m === from.getMonth()); if (mi >= 0) setMonth(mi); }
   bigEl.classList.add("moving");
 }
 function stopMove() { moving = null; $("movebar").hidden = true; yearEl.classList.remove("moving"); bigEl.classList.remove("moving"); $("add-btn").hidden = !canWrite; }
@@ -5422,7 +5430,21 @@ async function finishMove(target) {
     const before = gSnap(o), v = { ...before, from: iso(target), to: iso(addDays(o.b, delta)) };
     try { await gApplyEdit(o, v); toast(`Verschoben auf ${rngTxt(target, addDays(o.b, delta))}`, async () => { await gApplyEdit(o, before); toast("Rückgängig gemacht"); }); } catch (err) { toast(gErr(err)); }
     return; }
-  const e = moving; stopMove();
+  const e = moving, mv = e.mv || {}; delete e.mv; stopMove();
+  if (mv.occA) { const delta = dayDiff(mv.occA, target); if (!delta) return; const dur = dayDiff(e.a, e.b), oa = iso(mv.occA);
+    try {
+      if (mv.one) {   // Ausnahme in der Serie + eigener Einzeltermin am neuen Tag
+        const one = { ...plain(e), from: iso(target), to: iso(addDays(target, dur)), repeat: "none", until: "", skip: [] };
+        const undo = await applyChanges([{ op: "update", id: e.id, event: { ...plain(e), skip: [...new Set([...(e.skip || []), oa])] } }, { op: "add", event: one }]);
+        toast(`Nur dieser Termin: verschoben auf ${rngTxt(target, addDays(target, dur))} – die Serie bleibt`, undo);
+      } else {        // ganze Serie um dieselbe Anzahl Tage verschieben
+        const v = plain(e); v.from = iso(addDays(e.a, delta)); v.to = iso(addDays(e.b, delta));
+        v.skip = (e.skip || []).map(x => iso(addDays(parseIso(x), delta)));
+        const undo = await applyChanges([{ op: "update", id: e.id, event: v }]);
+        toast(`Ganze Serie verschoben (${delta > 0 ? "+" : "−"}${Math.abs(delta)} Tag${Math.abs(delta) === 1 ? "" : "e"})`, undo);
+      }
+    } catch (err) { toast(writeErr(err)); }
+    return; }
   const delta = dayDiff(e.a, target); if (!delta) return;
   const v = plain(e); v.from = iso(target); v.to = iso(addDays(e.b, delta));
   const sh = x => { if (!x) return x; const d = parseIso(x.slice(0, 10)); return d ? iso(addDays(d, delta)) + x.slice(10) : x; };   // Reiseplan wandert mit
@@ -7119,7 +7141,12 @@ document.addEventListener("click", ev => {
     shrRemove(L); return; }
   if ((el = q("[data-grpedit]"))) { const g = SHR.groups.find(x => x.id === el.dataset.grpedit); if (g) { shrGrp = { ...g }; showShareMgr(); } return; }
   if ((el = q("[data-grprm]"))) { SHR.groups = SHR.groups.filter(x => x.id !== el.dataset.grprm); saveShr(); showShareMgr(); return; }
-  if ((el = q("[data-move]"))) { const e = EV.find(x => x.id === el.dataset.move); if (e) startMove(e); return; }
+  if ((el = q("[data-move]"))) { const [mid, ma] = el.dataset.move.split("|"), e = EV.find(x => x.id === mid); if (!e) return;
+    if (e.repeat && e.repeat !== "none" && ma) { moveChoice(el, e, ma); return; }
+    startMove(e); return; }
+  if ((el = q("[data-movex]"))) { const [m, mid, ma] = el.dataset.movex.split("|"), e = EV.find(x => x.id === mid);
+    if (m === "no" || !e) { el.closest(".delch")?.remove(); document.querySelectorAll("[data-move]").forEach(b => b.hidden = false); return; }
+    use("serie_move_" + m); startMove(e, { occA: parseIso(ma), one: m === "one" }); return; }
   if ((el = q("[data-del]"))) { const [id, a] = el.dataset.del.split("|"); delEvent(el, id, a); return; }
   if ((el = q("[data-delx]"))) { const [m, id, a] = el.dataset.delx.split("|"); if (m === "no") { el.closest(".delch")?.remove(); document.querySelectorAll("[data-del],[data-gdel]").forEach(b => b.hidden = false); } else delSeries(el, m, id, a); return; }
   if ((el = q("[data-share]"))) { const [id, a] = el.dataset.share.split("|"); shareOcc(id, a); return; }
@@ -7757,6 +7784,7 @@ const HELP = [
   ["Warum bekomme ich keine Benachrichtigungen?", "Benachrichtigungen gelten pro Gerät. Menü ☰ → Benachrichtigungen → „Einschalten“ – auf jedem Handy, Tablet oder PC, auf dem du erinnert werden möchtest."],
   ["Wie bekomme ich die neueste Version?", "Die App aktualisiert sich selbst, sobald du sie wieder öffnest. Erscheint unten „Neue Version“, einfach antippen."],
   ["Wie lösche ich einen Eintrag?", "Eintrag antippen → unten rechts „Löschen“. Bei einer Serie fragt die App, ob nur dieser Termin, alle folgenden oder die ganze Serie gelöscht werden soll."],
+  ["Kann ich einen einzelnen Serientermin verschieben?", "Ja. Termin antippen → „Verschieben“ → „Nur diesen“ und dann den neuen Tag antippen. Die Serie bleibt, nur dieser eine Termin wandert. Mit „Ganze Serie“ rücken alle Termine um gleich viele Tage."],
   ["Wie trage ich einen Termin alle 2 Wochen / alle 3 Jahre ein?", "Im Formular unter „Mehr Optionen“ bei „Wiederholung“ eine Auswahl treffen oder „anders …“ wählen – dann z. B. „alle 3 Jahre“. Darunter kannst du ein Ende festlegen."],
   ["Geht das Tablet auch quer?", "Ja – einfach drehen. Im Querformat siehst du den ganzen Monat breiter."],
 ];
@@ -7768,7 +7796,7 @@ Menü ☰ oben rechts, in drei Gruppen: MEINS – Familie & Liebste (Geburtstage
 Ansichten oben: Monat, 2 Wochen, Woche, Liste, Jahr. Tage antippen oder mehrere Tage wischen, um für diesen Zeitraum einzutragen.
 Google: Abgleich automatisch beim Öffnen und alle paar Minuten; Einträge erscheinen auch im Google Kalender und darüber in anderen Kalender-Apps (z. B. Business Kalender). Google muss pro Gerät einmal verbunden werden (Punkt am „G“ oben: grün = verbunden).
 Züge und Flüge: steht eine Zugnummer (z. B. IC 2238) mit Bahnhof und Uhrzeit oder eine Flugnummer im Eintrag, beobachtet die App sie live und meldet Verspätung, Gleis- oder Gate-Wechsel. Die Flug-Beobachtung gibt es im Tarif Plus oder Familie; Züge in allen Tarifen. Meldungen kommen nur, wenn Benachrichtigungen auf dem Gerät eingeschaltet sind.
-Updates kommen automatisch beim Öffnen. Wiederholungen: täglich bis „alle 3 Jahre“, über „anders …“ frei wählbar. Serien löschen: nur dieser, alle folgenden oder ganze Serie.`;
+Updates kommen automatisch beim Öffnen. Wiederholungen: täglich bis „alle 3 Jahre“, über „anders …“ frei wählbar. Serien löschen: nur dieser, alle folgenden oder ganze Serie. Serien verschieben: nur dieser Termin oder ganze Serie.`;
 // Kurze Videos: einzelne Funktionen ohne Tippen gezeigt (Beispieldaten)
 const VIDS = [{ t: "Hotelbuchung hochladen", s: "Screenshot rein – Reise, Aufgaben und Packliste entstehen von selbst", d: "33 s", src: "/videos/hotel.mp4", img: "/videos/hotel.jpg" },
   { t: "Zugticket hochladen", s: "Hin- und Rückfahrt werden live beobachtet", d: "35 s", src: "/videos/zugticket.mp4", img: "/videos/zugticket.jpg" }];
