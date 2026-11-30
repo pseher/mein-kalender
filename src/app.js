@@ -292,6 +292,8 @@ const sameTrip = (o, t) => sameDay(o.a, t.a) && sameDay(o.b, t.b) && [...tripWor
 const TRANS_RE = /✈|🚆|\b(flug|flight|zug|bahn|ice|ic|rj|ec|fähre|ferry|mietwagen|rental car)\b/i;
 const STAY_RE = /🏨|hotel|wohnung|ferienhaus|unterkunft|pension\b|hostel|resort|lodge|gasthof|gästehaus|herberge|airbnb|apartment|stay at|fewo/i;
 const GENERIC_TRIP = /^\s*(urlaub|reise|ferien|auszeit|trip)\b/i;
+// Veranstaltungen sind nie Teil einer Reise – auch wenn „Hotel“ im Namen steht („Tokio Hotel Konzert“)
+const EVENT_RE = /konzert|concert|\btour\b|festival|\bshow\b|kino|theater|musical|lesung|party|comedy|oper\b|ballett|spiel\b|match\b/i;
 // Wer wird bei gleich langen Einträgen der Reise-Kopf? Eigene Reise > allgemeiner Titel („Urlaub“) > Google-Reise; bei Gleichstand fest nach id
 const headRank = o => (o.ev.type === "trip" ? 4 : 0) + (GENERIC_TRIP.test(o.ev.title) ? 2 : 0) + (isTrip(o) ? 1 : 0);
 function groupTrips() {
@@ -301,6 +303,7 @@ function groupTrips() {
   if (!trips.length) return;
   OCC.forEach(o => {
     const e = o.ev; if (["birthday", "anniversary", "contact", "mina", "info", "abholen", "dienst", "deadline"].includes(e.type) || e.type === "season") return;   // Abholen/Bringen, Dienste & Fristen nie in eine Reise packen
+    if (EVENT_RE.test(`${e.title} ${shortName(e)}`)) return;
     if (!PART_RE.test(`${e.title} ${shortName(e)}`) && !isTrip(o) && !trips.some(t => t !== o && t.ev !== e && sameTrip(o, t))) return;
     const isMove = TRANS_RE.test(`${e.title} ${shortName(e)}`) && !STAY_RE.test(`${e.title} ${shortName(e)}`);
     const ol = dayDiff(o.a, o.b); let best = null;
@@ -308,6 +311,7 @@ function groupTrips() {
       if (t === o || t.ev === e || o.a < addDays(t.a, -1) || o.b > addDays(t.b, 1)) return;
       // Flug/Zug gehört nur dazu, wenn er am An- oder Abreisetag liegt oder ein Wort (Ort, Ziel) mit der Reise teilt – sonst ist es eine andere Reise
       if (isMove && !(Math.abs(dayDiff(o.a, t.a)) <= 1 || Math.abs(dayDiff(o.b, t.b)) <= 1 || [...tripWords(e)].some(w => tripWords(t.ev).has(w) || String(t.ev.note || "").toLowerCase().includes(w)))) return;
+      if (!isMove && (o.a < t.a || o.b > t.b) && !sameTrip(o, t)) return;   /* Unterkunft & Co. nur innerhalb der Reisetage – nur Fahrten dürfen am Tag davor/danach liegen */
       const tl = dayDiff(t.a, t.b); if (tl < ol) return;
       const oS = STAY_RE.test(`${e.title} ${shortName(e)}`), tS = STAY_RE.test(`${t.ev.title} ${shortName(t.ev)}`);
       if (tl === ol && !(oS && !tS) && headRank(t) <= headRank(o)) return;   // gleich lang: Unterkunft gehört zur Reise, sonst entscheidet der Rang   // gleich lang: nur der „stärkere“ Eintrag wird Reise-Kopf (sonst gegenseitig versteckt)
