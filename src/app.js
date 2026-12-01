@@ -3335,9 +3335,9 @@ function showEvent(o) {
     openSheet(evName(e), `${rngTxt(o.a, o.b, true)}${timeTxt(e) ? " · " + timeTxt(e) + " Uhr" : ""}`, `${cta}${plan}${trainDetail(o)}${factsHtml}${noteFirst ? noteHtml : ""}${tasks}${packRow}<div id="place-sug" hidden></div>${moreBox(e, hintsHtml + (noteFirst ? "" : noteHtml) + docsBox(e) + metaHtml + qcol, [hintsHtml && "Gut zu wissen", !noteFirst && noteHtml && "Notiz"])}${acts}`, "event", { id: e.id, a: iso(o.a) });
     if (canWrite && placeCand(o)) fillPlaceSug(o); return; }
   // Das Wichtigste je Art ganz oben
-  const rel = n => n === 0 ? "heute" : n === 1 ? "morgen" : n > 0 ? `in ${n} Tagen` : `vor ${-n} Tagen`, dn = dayDiff(TODAY, o.a), wdt = `${WDL[o.a.getDay()]}, ${fmt(o.a)}`;
+  const rel = n => n === 0 ? "heute" : n === 1 ? "morgen" : n > 0 ? `in ${n} Tagen` : `vor ${-n} Tagen`, dn = dayDiff(TODAY, o.a), wdt = `${WDL[o.a.getDay()]}, ${o.a.getDate()}. ${MON[o.a.getMonth()]}`;
   let headHtml = "";
-  if (["birthday", "anniversary"].includes(e.type)) headHtml = `<div class="tcard thead"><b>${e.type === "birthday" ? "🎂" : "💍"} ${esc(e.type === "birthday" && e.birthYear ? `${dn < 0 ? "Wurde" : "Wird"} ${o.a.getFullYear() - e.birthYear}` : ageTxt(o) || TYPES[e.type]?.label || "")}</b><span>${esc(wdt)} · ${rel(dn)}</span>${sample ? `<button type="button" class="btn small" data-ideas="${id}|${iso(o.a)}">💡 Geschenk-Ideen</button>` : ""}</div>`;
+  if (["birthday", "anniversary"].includes(e.type)) headHtml = `<div class="tcard thead"><b>${e.type === "birthday" ? "🎂" : "💍"} ${esc(e.type === "birthday" && e.birthYear ? `${dn < 0 ? "Wurde" : "Wird"} ${o.a.getFullYear() - e.birthYear}` : ageTxt(o) || TYPES[e.type]?.label || "")}</b><span>${esc(wdt)} · ${rel(dn)}</span>${sample ? `<button type="button" class="btn ghost small" data-ideas="${id}|${iso(o.a)}">💡 Geschenk-Ideen</button>` : ""}</div>`;
   else if (e.type === "deadline") headHtml = `<div class="tcard thead"><b>⏰ Frist · fällig ${esc(wdt)}</b><span>${rel(dn)}</span></div>`;
   else if (e.type === "abholen" && !trainDetail(o)) { const no = e.pick?.no || trainOf(e) || flightOf(e); if (no || e.time) headHtml = `<div class="tcard thead"><b>${e.pick?.mode === "flug" ? "✈️" : "🚆"} ${esc([no, `${e.pick?.dir === "dep" ? "Abfahrt" : "Ankunft"} ${e.time || ""}`.trim(), (e.place || "").split(",")[0]].filter(Boolean).join(" · "))}</b><span>${esc(wdt)} · ${rel(dn)}</span></div>`; }
   openSheet(evName(e), `${rngTxt(o.a, o.b, true)}${timeTxt(e) ? " · " + timeTxt(e) + " Uhr" : ""}`, `${trainDetail(o)}${headHtml}${plan}<ul class="sheet-list">${items.join("")}</ul><div id="place-sug" hidden></div>${moreBox(e, docsBox(e) + (meta.length ? `<div class="tcard tmeta">${meta.join("").replace(/<li>/g, "<div class=\"tm\">").replace(/<\/li>/g, "</div>")}</div>` : "") + qcol, [])}${acts}`, "event", { id: e.id, a: iso(o.a) });
@@ -3451,7 +3451,7 @@ function showForm(e, preset) {
   const v = e || { type: "termin", title: "", from: preset || iso(TODAY), to: preset || iso(TODAY), time: "", endTime: "", repeat: "none", until: "", birthYear: "", note: "", gcal: gWritable() ? "primary" : "" };
   fTimeOpen = !!(v.time || v.endTime);
   const rd = v.remindDays === undefined || v.remindDays === "" ? "" : v.remindDays;
-  openSheet(editing ? "Bearbeiten" : "Neu eintragen", editing ? TYPES[v.type]?.label || "" : "Felder ausfüllen und speichern", `
+  openSheet(editing ? "Bearbeiten" : "Eintragen", editing ? TYPES[v.type]?.label || "" : "Alle Felder auf einen Blick", `
     <form id="f" class="form" novalidate>${editing ? "" : entrySw("form")}
       <label>Was möchtest du eintragen?</label>
       ${editing ? `<button type="button" class="link f-artchg" id="f-artchg">Art: ${esc(TYPES[v.type]?.label || "")} · ändern</button>` : ""}<div class="tchips${editing ? " f-tclosed" : ""}" role="radiogroup" aria-label="Art">${Object.entries(TYPES).filter(([k]) => k !== "google" && (k !== "mina" || v.type === "mina" || EV.some(x => x.type === "mina"))).map(([k, t]) => `<button type="button" role="radio" class="tchip" data-ftype="${k}" aria-checked="${v.type === k}" title="${esc(t.label)}" style="--c:${catColor(k)}"><span class="ti">${TYPE_ICON[k] || ""}</span><span class="tl">${TYPE_SHORT[k] || t.label}</span></button>`).join("")}${editing ? "" : `<button type="button" class="tchip" data-ftask="1" title="Aufgabe" style="--c:var(--muted)"><span class="ti">☑️</span><span class="tl">Aufgabe</span></button>`}</div>
@@ -4123,7 +4123,7 @@ function renderTap() {
     ${free.length ? `<p class="tp-xh">Noch etwas dazu? <small>(freiwillig)</small></p><div class="tp-x">${free.map(k => `<button type="button" class="tp-xc" data-tpedit="x-${k}">${xlbl(k)}</button>`).join("")}</div>` : ""}
     ${(ty === "dienst" && (t.days || []).length > 1) || ty === "aufgabe" ? "" : `<button type="button" class="link tp-more" id="tp-more">Alles auf einmal bearbeiten (Formular)</button>`}
     <div class="btnrow tp-save"><button type="button" class="btn accent wide" id="tp-save">Speichern</button></div>`; }
-  openSheet(t.edit ? `${TYPES[ty]?.label || "Eintrag"} bearbeiten` : TAP_HEAD[ty] || "Neu eintragen", sum || "Schritt für Schritt", `<div class="tap">${t.edit ? "" : entrySw("tap")}${back}${body}</div>`, "tap");
+  openSheet(t.edit ? `${TYPES[ty]?.label || "Eintrag"} bearbeiten` : "Eintragen", sum || (TAP_HEAD[ty] ? TAP_HEAD[ty] + " · Schritt für Schritt" : "Schritt für Schritt"), `<div class="tap">${t.edit ? "" : entrySw("tap")}${back}${body}</div>`, "tap");
   if (s === "hn") setTimeout(() => $("tp-hn")?.focus(), 60);
 }
 // erst Änderungen speichern, dann z. B. Datei anhängen
@@ -4815,7 +4815,7 @@ function showGoogleAdd() {
   const me = myMail() || "deine PlanFlink-Google-Adresse";
   openSheet("Weiteren Kalender hinzufügen", "Kalender einer anderen E-Mail-Adresse", `
     <p class="note" style="margin-top:8px">Du gibst den Kalender in Google einmal für deine PlanFlink-Adresse frei. Danach erscheint er hier, und du kannst Termine darin sehen und eintragen.</p>
-    <div class="tcard" style="display:grid;gap:6px"><span class="tp-h">Deine PlanFlink-Adresse</span><b style="overflow-wrap:anywhere">${esc(me)}</b>${myMail() ? `<button type="button" class="btn small" id="g-addcopy" style="justify-self:start">📋 Adresse kopieren</button>` : ""}</div>
+    <div class="tcard" style="display:grid;gap:6px"><span class="tp-h">Deine PlanFlink-Adresse</span><b style="overflow-wrap:anywhere">${esc(me)}</b>${myMail() ? `<button type="button" class="btn ghost small" id="g-addcopy" style="justify-self:start">📋 Adresse kopieren</button>` : ""}</div>
     <ol class="gsteps">
       <li><a href="https://calendar.google.com/calendar/u/0/r/settings" target="_blank" rel="noopener"><b>Google Kalender öffnen ↗</b></a> und oben rechts auf das Konto mit der <b>anderen</b> E-Mail-Adresse wechseln (am Handy geht es am einfachsten im Browser, nicht in der App).</li>
       <li>Links unter „Einstellungen für meine Kalender“ den Kalender antippen → <b>„Für bestimmte Personen oder Gruppen freigeben“</b> → <b>„Personen hinzufügen“</b>.</li>
@@ -6317,7 +6317,7 @@ async function showPlans() {
     if (i === cur.id) return `<em>aktiv</em>${cur.id !== "free" && !cur.trial ? (cur.until || cur.next ? `<button type="button" class="link" data-resume>Zurücknehmen</button>` : `<button type="button" class="link danger-t" data-cancel>Kündigen</button>`) : ""}`;
     if (cur.next === i) return `<small>ab ${fmt(new Date(cur.nextAt))}</small>`;
     if (i === "free") return cur.until ? "" : `<button type="button" class="btn small ghost" data-cancel>Wechseln</button>`;
-    return `<button type="button" class="btn small${i === "plus" ? " accent" : ""}" data-checkout="${i}">${cur.id === "free" ? "Wählen" : "Wechseln"}</button>`; };
+    return `<button type="button" class="btn small${i === "plus" ? " accent" : " ghost"}" data-checkout="${i}">${cur.id === "free" ? "Wählen" : "Wechseln"}</button>`; };
   openSheet("Tarife", sim ? "Testphase – Abschluss wird nur simuliert, es wird nichts berechnet" : "", `<div class="plans">
     <div class="plan-cur"><div class="pc-h"><b>Dein Tarif: ${esc(cur.label)}</b><span>${ends}</span></div>
       ${meter(B.use.ai, cur.ai, "KI-Aktionen diesen Monat")}${meter(B.use.img, cur.img, "Tickets & PDFs diesen Monat")}
