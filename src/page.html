@@ -504,7 +504,7 @@ td.mid { text-align: center; }
 .tp-cn { width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--soft); color: var(--fg); font-size: 22px; cursor: pointer; }
 .tp-cw, .tp-cg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; } .tp-cw span { text-align: center; font-size: 12px; color: var(--muted); }
 .tp-cd { min-height: 44px; border: 0; border-radius: 10px; background: var(--soft); color: var(--fg); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-.tp-cd.today { outline: 2px solid var(--fg); outline-offset: -2px; } .tp-cd.on { background: var(--accent); color: #fff; } .tp-cd:disabled { opacity: .3; }
+.tp-cd.today { outline: 2px solid var(--both); outline-offset: -2px; } .tp-cd.on { background: var(--accent); color: #fff; } .tp-cd:disabled { opacity: .3; }
 .tap .tp-err { margin: -4px 0 10px; }
 .tp-auto { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 10px; padding: 8px 12px; margin: -4px 0 10px; font-size: 14px; }
 .tchips.f-tclosed { display: none; } .f-artchg { display: block; margin: 0 0 8px; padding: 6px 0; font-size: 14px; }
@@ -734,7 +734,7 @@ html.sheet-open.snap { scroll-snap-type: none; }
 .wd { border: 0; border-radius: 9px; background: var(--soft); padding: 6px 0 5px; display: grid; justify-items: center; gap: 2px; cursor: pointer; color: var(--fg); }
 .wd.fbe { background: var(--be); } .wd.fst { background: var(--st); } .wd.tog { background: var(--both-tint, var(--both)); }
 .wd.past { opacity: .55; }
-.wd.today { outline: 2px solid var(--fg); outline-offset: -2px; }
+.wd.today { outline: 2px solid var(--both); outline-offset: -2px; }
 .wd-l { font-size: 11px; font-weight: 600; color: var(--muted); } .wd.hol .wd-n { color: var(--holiday); }
 .wd-n { font-size: 16px; font-weight: 600; }
 .wd-d { display: flex; gap: 2px; min-height: 7px; align-items: center; } .wd-d i { width: 6px; height: 6px; border-radius: 50%; } .wd-d em { font-size: 9px; font-style: normal; color: var(--muted); }
@@ -1062,6 +1062,32 @@ html.typing.snap { scroll-snap-type: none; } .mi-legal a:hover { text-decoration
 .q-end.close { width: 40px; height: 40px; }
 .lbar .search { min-width: 0; flex: 1 1 200px; }
 .lbar { padding-left: 2px; padding-right: 2px; }
+
+/* ---- Desktop (ab 1180 px): links „Heute“ als Spalte, rechts der Kalender, darunter der Überblick ---- */
+@media (min-width: 1180px) {
+  .wrap { max-width: 1480px; display: grid; grid-template-columns: 372px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+  .top { padding-inline: max(16px, calc((100vw - 1480px) / 2 + 16px)) !important; }
+  .wrap > .p0 { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: calc(var(--tbh) + env(safe-area-inset-top, 0px) + 10px); max-height: calc(100vh - var(--tbh) - 24px); overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+  .wrap > .p1 { grid-column: 2; grid-row: 1; min-width: 0; }
+  .wrap > .p2 { grid-column: 2; grid-row: 2; min-width: 0; }
+  .wrap:has(> .p0.pg-off) { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+  .p0 .cdwrap { margin-bottom: 12px; }
+  .p0 .cdrow { flex-direction: column; overflow: visible; gap: 8px; }
+  .p0 .cdrow .cd { flex: none; padding: 8px 12px; grid-template-columns: 104px 1fr; column-gap: 12px; align-items: center; }
+  .p0 .cdrow .cd > :first-child { grid-row: span 2; }
+  .p0 .cdrow .cd:nth-child(n+4) { display: none; }
+  .p0 .cdarrow { display: none; }
+  .p0 .wkbox { display: none; }               /* Woche steht rechts im Kalender */
+  .p0 .hint-card .btnrow { flex-wrap: wrap; }
+  .p0 .focus-more { display: flex; flex-wrap: wrap; gap: 6px; }
+  .p0 .focus-more > * { flex: 1 1 auto; }
+  .p0 .today-lbl { margin-top: 2px; }
+}
+svg.lic { display: inline-block; vertical-align: -0.2em; flex: none; }
+.btn svg.lic, .seg svg.lic, .actlist svg.lic, .actmore summary svg.lic { margin-right: 4px; }
+.btn:has(svg.lic), .emode button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.actbar .act span svg.lic { display: block; }
+.a-how li svg.lic { color: var(--both); margin-top: 2px; }
 </style>
 
 <div class="wrap" lang="de">

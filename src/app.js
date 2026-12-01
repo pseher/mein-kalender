@@ -2058,7 +2058,7 @@ function docsBox(e) {
   const fs = e.files || []; if (!fs.length && !canWrite) return "";
   return `<div class="docs"><div class="docs-h"><b>Dokumente</b><span class="note">Tickets, Buchungen, PDFs · nur für dich</span></div>
     ${fs.length ? `<div class="docs-l">${fs.map(f => `<button type="button" class="doc" data-doc="${esc(e.id)}|${esc(f.id)}"><span>${isPdfF(f) ? "📄" : "🖼️"}</span><span class="doc-n">${esc(f.name)}</span><small>${fSize(f.size)}</small></button>`).join("")}</div>` : ""}
-    <div class="btnrow" style="margin-top:8px">${canWrite ? `<label class="btn ghost small">📎 Datei hinzufügen<input type="file" hidden multiple accept="application/pdf,image/*" data-docadd="${esc(e.id)}"></label><label class="btn ghost small cam" title="Mit der Kamera fotografieren">📷 Foto<input type="file" hidden accept="image/*" capture="environment" data-docadd="${esc(e.id)}"></label>` : ""}
+    <div class="btnrow" style="margin-top:8px">${canWrite ? `<label class="btn ghost small">${ico("clip", 17)} Datei hinzufügen<input type="file" hidden multiple accept="application/pdf,image/*" data-docadd="${esc(e.id)}"></label><label class="btn ghost small cam" title="Mit der Kamera fotografieren">${ico("cam", 17)} Foto<input type="file" hidden accept="image/*" capture="environment" data-docadd="${esc(e.id)}"></label>` : ""}
     ${fs.length && sample && canWrite ? `<button type="button" class="btn ghost small" data-docai="${esc(e.id)}">✨ Auswerten</button>` : ""}</div>
     <div class="note" id="doc-msg"></div></div>`;
 }
@@ -3275,12 +3275,31 @@ function noteList(t) {
   return P.length < 2 ? `<div class="note">${linkify(t)}</div>` : `<ul class="note nlist">${P.map(x => `<li>${linkify(x)}</li>`).join("")}</ul>`;
 }
 // Einheitliche Aktionsleiste in JEDEM Eintrag: immer dieselben vier Kacheln an derselben Stelle (nicht verfügbar = ausgegraut), Rest unter „Weitere Aktionen“
+// Linien-Symbole für Bedienelemente (statt Emojis) – eine Familie: 24er Raster, 1,9 Strich, runde Enden
+const ICP = {
+  edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 7.5l3 3"/>',
+  move: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M10 15h5m-2-2 2 2-2 2"/>',
+  share: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.7-3 2.9-4.7 5.5-4.7s4.8 1.7 5.5 4.7"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.8 14.9c2.3.1 4 1.6 4.7 4.1"/>',
+  route: '<path d="M12 3 20 20l-8-4-8 4z"/>',
+  more: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
+  map: '<path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>',
+  write: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 12h5"/>',
+  tap: '<path d="M9 11V5.5a1.8 1.8 0 0 1 3.6 0V10l4.6.9a2.3 2.3 0 0 1 1.8 2.6l-.8 4.6A3 3 0 0 1 15.3 21H11a3 3 0 0 1-2.4-1.2L5.4 15.5a1.7 1.7 0 0 1 2.5-2.3L9 14.3"/>',
+  clip: '<path d="M20 11.5 12.2 19.3a5 5 0 0 1-7.1-7.1L13 4.3a3.3 3.3 0 0 1 4.7 4.7L9.9 16.8a1.7 1.7 0 0 1-2.4-2.4L14.6 7.3"/>',
+  cam: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.7l1.6-2.5h4.4L15.8 7h2.7A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
+  paste: '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
+  pen: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/>',
+};
+const ico = (n, sz = 20) => `<svg class="lic" viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICP[n] || ""}</svg>`;
 function actionBar({ edit, move, share, shareLbl, route, more = [], del }) {
   const tile = (attr, ic, lbl, cls = "") => attr ? `<button type="button" class="act ${cls}" ${attr}><span aria-hidden="true">${ic}</span>${esc(lbl)}</button>` : `<button type="button" class="act off" disabled aria-disabled="true"><span aria-hidden="true">${ic}</span>${esc(lbl)}</button>`;
   const q = route ? encodeURIComponent(route) : "";
-  const rt = route ? `<a class="act" href="https://www.google.com/maps/dir/?api=1&destination=${q}" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>Route</a>` : tile("", "🧭", "Route");
-  const list = [...more.filter(Boolean), route && /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `<a href="https://maps.apple.com/?daddr=${q}" target="_blank" rel="noopener">🗺 Route mit Apple Karten</a>` : "", del ? `<button type="button" class="del" ${del}>🗑 Löschen</button>` : ""].filter(Boolean);
-  return `<div class="actbar">${tile(edit, "✏️", "Ändern", "pri")}${tile(move, "📅", "Ver\u00ADschieben")}${tile(share, "👥", shareLbl || "Teilen")}${rt}</div>${list.length ? `<details class="actmore"${ACT_OPEN ? " open" : ""}><summary>⋯ Weitere Aktionen</summary><div class="actlist">${list.join("")}</div></details>` : ""}`;
+  const rt = route ? `<a class="act" href="https://www.google.com/maps/dir/?api=1&destination=${q}" target="_blank" rel="noopener"><span aria-hidden="true">${ico("route", 22)}</span>Route</a>` : tile("", ico("route", 22), "Route");
+  const list = [...more.filter(Boolean), route && /iPhone|iPad|Macintosh/.test(navigator.userAgent) ? `<a href="https://maps.apple.com/?daddr=${q}" target="_blank" rel="noopener">${ico("map", 18)} Route mit Apple Karten</a>` : "", del ? `<button type="button" class="del" ${del}>${ico("trash", 18)} Löschen</button>` : ""].filter(Boolean);
+  return `<div class="actbar">${tile(edit, ico("edit", 22), "Ändern", "pri")}${tile(move, ico("move", 22), "Ver\u00ADschieben")}${tile(share, ico("share", 22), shareLbl || "Teilen")}${rt}</div>${list.length ? `<details class="actmore"${ACT_OPEN ? " open" : ""}><summary>${ico("more", 18)} Weitere Aktionen</summary><div class="actlist">${list.join("")}</div></details>` : ""}`;
 }
 function showEvent(o) {
   if (sheetCtx?.id !== o.ev.id) ACT_OPEN = false;
@@ -3884,7 +3903,7 @@ let asstActions = [];
 let ASST_FILES = [], ASST_KIND = "";
 // Eintragen: Freitext oder Formular – jederzeit umschaltbar, die letzte Wahl wird gemerkt
 const entryMode = () => !sample || !canWrite ? "form" : store.get("ft-entry") === "text" ? "text" : "tap";   // Formular nur noch über „Alles auf einmal bearbeiten“, nie als Start
-const entrySw = cur => sample && canWrite ? `<div class="seg emode" role="tablist" aria-label="Eingabe"><button type="button" role="tab" data-emode="text" aria-selected="${cur === "text"}">💬 Schreiben</button><button type="button" role="tab" data-emode="tap" aria-selected="${cur === "tap"}">👆 Antippen</button>${cur === "form" ? `<button type="button" role="tab" data-emode="form" aria-selected="true">📋 Formular</button>` : ""}</div>` : "";
+const entrySw = cur => sample && canWrite ? `<div class="seg emode" role="tablist" aria-label="Eingabe"><button type="button" role="tab" data-emode="text" aria-selected="${cur === "text"}">${ico("write", 18)} Schreiben</button><button type="button" role="tab" data-emode="tap" aria-selected="${cur === "tap"}">${ico("tap", 18)} Antippen</button>${cur === "form" ? `<button type="button" role="tab" data-emode="form" aria-selected="true">${ico("paste", 18)} Formular</button>` : ""}</div>` : "";
 let ASST_DAY = null, ASST_TO = null;
 // ---- Nutzungsstatistik (pseudonym, ohne Inhalte): Zähler pro Tag und Funktion in docs/usage/<Tag> ----
 let USE_Q = {}, USE_T = 0;
@@ -4241,13 +4260,13 @@ function micToggle() {
   const show = (txt) => { ta.value = [base, txt].filter(Boolean).join(base ? "\n" : ""); };
   rec.onresult = e => { let inter = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin += (fin ? " " : "") + r[0].transcript.trim(); else inter += r[0].transcript; } show([fin, inter.trim()].filter(Boolean).join(" ")); };
   rec.onerror = e => { err = e.error || "x"; };
-  rec.onend = () => { MIC = null; if (btn) { btn.setAttribute("aria-pressed", "false"); btn.textContent = "🎤 Sprechen"; }
+  rec.onend = () => { MIC = null; if (btn) { btn.setAttribute("aria-pressed", "false"); btn.innerHTML = `${ico("mic", 17)} Sprechen`; }
     if (err === "not-allowed" || err === "service-not-allowed") { if (st) st.textContent = "Mikrofon nicht freigegeben – in den Browser-Einstellungen erlauben."; return; }
     if (err && err !== "no-speech" && err !== "aborted") { if (st) st.textContent = "Spracheingabe gerade nicht möglich (Internet?) – bitte tippen."; return; }
     if (st) st.textContent = "";
     if (fin.trim()) { show(fin.trim()); LAST_VOICE = ta.value.trim(); ASST_VOICE = true; runAssistant(); } };
   try { rec.start(); } catch { MIC = null; return; }
-  if (btn) { btn.setAttribute("aria-pressed", "true"); btn.textContent = "⏹ Fertig"; }
+  if (btn) { btn.setAttribute("aria-pressed", "true"); btn.innerHTML = `${ico("stop", 17)} Fertig`; }
   if (st) st.textContent = "Ich höre zu … sag ruhig mehrere Termine hintereinander.";
 }
 function showAssistant(keepFiles) {
@@ -4258,10 +4277,10 @@ function showAssistant(keepFiles) {
   openSheet("Eintragen", "Schreiben, einfügen oder sprechen", `
     <div class="asst">${entrySw("text")}
       <div class="a-how"><b>Schreib einfach, was ansteht</b> – wie in einer Nachricht. PlanFlink macht daraus den Termin.
-        <ul><li>✍️ <span>z. B. „Zahnarzt Do 16 Uhr“</span></li><li>📋 <span>Mail, WhatsApp oder Buchung hier einfügen</span></li><li>📷 <span>Ticket, Einladung oder Brief als Foto/PDF</span></li></ul></div>
+        <ul><li>${ico("pen", 16)}<span>z. B. „Zahnarzt Do 16 Uhr“</span></li><li>${ico("paste", 16)}<span>Mail, WhatsApp oder Buchung hier einfügen</span></li><li>${ico("cam", 16)}<span>Ticket, Einladung oder Brief als Foto/PDF</span></li></ul></div>
       ${ASST_DAY ? `<div class="a-day" id="a-day">📅 für <b>${fmt(ASST_DAY)}${ASST_TO ? ` – ${fmt(ASST_TO)}` : ""}${(ASST_TO || ASST_DAY).getFullYear() !== TODAY.getFullYear() ? " " + (ASST_TO || ASST_DAY).getFullYear() : ""}</b><button type="button" class="link" data-act="a-day-x" aria-label="Datum entfernen">✕</button></div>` : ""}
       <textarea class="in" id="a-in" rows="3" placeholder="z. B. Elternabend Montag 19 Uhr in der Schule"></textarea>
-      ${sample && canWrite ? `<div class="a-tools"><label class="btn ghost small">📎 Datei<input type="file" hidden multiple accept="application/pdf,image/*" id="a-files"></label><label class="btn ghost small cam" title="Mit der Kamera fotografieren">📷 Foto<input type="file" hidden accept="image/*" capture="environment" id="a-cam"></label>${SR() ? `<button type="button" class="btn ghost small mic" id="a-mic" aria-pressed="false">🎤 Sprechen</button>` : ""}</div>
+      ${sample && canWrite ? `<div class="a-tools"><label class="btn ghost small">${ico("clip", 17)} Datei<input type="file" hidden multiple accept="application/pdf,image/*" id="a-files"></label><label class="btn ghost small cam" title="Mit der Kamera fotografieren">${ico("cam", 17)} Foto<input type="file" hidden accept="image/*" capture="environment" id="a-cam"></label>${SR() ? `<button type="button" class="btn ghost small mic" id="a-mic" aria-pressed="false">${ico("mic", 17)} Sprechen</button>` : ""}</div>
         <div id="a-kind" hidden></div><span class="note a-fl" id="a-files-l">${ASST_FILES.length ? esc(ASST_FILES.map(f => "📎 " + f.name).join(", ")) : ""}</span>` : ""}
       ${sample ? "" : `<p class="note">Die Texteingabe ist in dieser Ansicht nicht verfügbar. Nutze das Formular.</p>`}
       <span class="note mic-st" id="a-mic-st" aria-live="polite"></span>
