@@ -3883,8 +3883,8 @@ async function delEvent(btn, id, a) {
 let asstActions = [];
 let ASST_FILES = [], ASST_KIND = "";
 // Eintragen: Freitext oder Formular – jederzeit umschaltbar, die letzte Wahl wird gemerkt
-const entryMode = () => store.get("ft-entry") === "form" || !sample || !canWrite ? "form" : store.get("ft-entry") === "tap" ? "tap" : "text";
-const entrySw = cur => sample && canWrite ? `<div class="seg emode" role="tablist" aria-label="Eingabe"><button type="button" role="tab" data-emode="text" aria-selected="${cur === "text"}">✍️ Freitext</button><button type="button" role="tab" data-emode="tap" aria-selected="${cur === "tap"}">👆 Antippen</button><button type="button" role="tab" data-emode="form" aria-selected="${cur === "form"}">📋 Formular</button></div>` : "";
+const entryMode = () => !sample || !canWrite ? "form" : store.get("ft-entry") === "text" ? "text" : "tap";   // Formular nur noch über „Alles auf einmal bearbeiten“, nie als Start
+const entrySw = cur => sample && canWrite ? `<div class="seg emode" role="tablist" aria-label="Eingabe"><button type="button" role="tab" data-emode="text" aria-selected="${cur === "text"}">💬 Schreiben</button><button type="button" role="tab" data-emode="tap" aria-selected="${cur === "tap"}">👆 Antippen</button>${cur === "form" ? `<button type="button" role="tab" data-emode="form" aria-selected="true">📋 Formular</button>` : ""}</div>` : "";
 let ASST_DAY = null, ASST_TO = null;
 // ---- Nutzungsstatistik (pseudonym, ohne Inhalte): Zähler pro Tag und Funktion in docs/usage/<Tag> ----
 let USE_Q = {}, USE_T = 0;
@@ -4210,7 +4210,7 @@ function formDirty() { if (sheetMode !== "form") return false;
   return ["f-title", "f-place", "f-note", "f-pk-who", "f-pk-no"].some(id => ($(id)?.value || "").trim() && !$(id)?.dataset.pre); }
 function asstDirty() { return sheetMode === "asst" && (!!($("a-in")?.value || "").trim() || !!$("a-out")?.querySelector(".acts-list")); }
 function switchEntry(m, keepPref) {
-  if (!keepPref) store.set("ft-entry", m);
+  if (!keepPref && m !== "form") store.set("ft-entry", m);
   if (sheetMode === "tap") { TAP_KEEP = TAP; TAP_KEEP_V = TAP.ty ? tapEvent() : null; } if (sheetMode === "tap") { const t = TAP; if (m === "form") { if (!t.ty) showForm(null, t.preset && t.date ? iso(t.date) : undefined); else showForm({ ...tapEvent(), title: t.title }); return; } ASST_DAY = t.date; ASST_TO = null; showAssistant(true); if (t.title) $("a-in").value = [t.title, t.date ? fmt(t.date) : "", tapTime()].filter(Boolean).join(" "); return; }
   if (m === "tap" && TAP_KEEP && !(sheetMode === "form" && FORM_TYPE_SET && $("f-type")?.value && $("f-type").value !== TAP_KEEP.ty)) { TAP = TAP_KEEP; TAP_KEEP = null;
     if (sheetMode === "form" && TAP_KEEP_V) { const V = TAP_KEEP_V, ti = ($("f-title")?.value || "").trim(), fd = $("f-from")?.value || "", d = parseIso(fd), tm = fTimeOpen ? ($("f-time")?.value || "").trim() : "";
@@ -4255,10 +4255,12 @@ function showAssistant(keepFiles) {
   if (dbState === "off") return showSignin();
   if (!keepFiles) ASST_FILES = [];
   const ex = ["Zahnarzt Donnerstag 16 Uhr", "Lena vom Zug abholen: RE 4, Berlin Hbf, 13:55", "Urlaub vom 3. bis 10. August", "Was steht nächste Woche an?"];
-  openSheet("Eintragen", "Schreib oder sprich, was ansteht", `
+  openSheet("Eintragen", "Schreiben, einfügen oder sprechen", `
     <div class="asst">${entrySw("text")}
+      <div class="a-how"><b>Schreib einfach, was ansteht</b> – wie in einer Nachricht. PlanFlink macht daraus den Termin.
+        <ul><li>✍️ <span>z. B. „Zahnarzt Do 16 Uhr“</span></li><li>📋 <span>Mail, WhatsApp oder Buchung hier einfügen</span></li><li>📷 <span>Ticket, Einladung oder Brief als Foto/PDF</span></li></ul></div>
       ${ASST_DAY ? `<div class="a-day" id="a-day">📅 für <b>${fmt(ASST_DAY)}${ASST_TO ? ` – ${fmt(ASST_TO)}` : ""}${(ASST_TO || ASST_DAY).getFullYear() !== TODAY.getFullYear() ? " " + (ASST_TO || ASST_DAY).getFullYear() : ""}</b><button type="button" class="link" data-act="a-day-x" aria-label="Datum entfernen">✕</button></div>` : ""}
-      <textarea class="in" id="a-in" rows="3" placeholder="Was steht an? Einfach schreiben – oder Mail bzw. Nachricht einfügen"></textarea>
+      <textarea class="in" id="a-in" rows="3" placeholder="z. B. Elternabend Montag 19 Uhr in der Schule"></textarea>
       ${sample && canWrite ? `<div class="a-tools"><label class="btn ghost small">📎 Datei<input type="file" hidden multiple accept="application/pdf,image/*" id="a-files"></label><label class="btn ghost small cam" title="Mit der Kamera fotografieren">📷 Foto<input type="file" hidden accept="image/*" capture="environment" id="a-cam"></label>${SR() ? `<button type="button" class="btn ghost small mic" id="a-mic" aria-pressed="false">🎤 Sprechen</button>` : ""}</div>
         <div id="a-kind" hidden></div><span class="note a-fl" id="a-files-l">${ASST_FILES.length ? esc(ASST_FILES.map(f => "📎 " + f.name).join(", ")) : ""}</span>` : ""}
       ${sample ? "" : `<p class="note">Die Texteingabe ist in dieser Ansicht nicht verfügbar. Nutze das Formular.</p>`}
@@ -6169,7 +6171,7 @@ document.addEventListener("paste", ev => {
 });
 const HELP = [
   ["Was kann PlanFlink?", "PlanFlink ist nicht noch ein Kalender, sondern ein Assistent, der für dich mitdenkt.\n✍️ Schreib einfach, was ansteht – oder füg eine Mail oder WhatsApp ein. Die App trägt es selbst ein.\n📸 Foto von Hotelbuchung, Ticket oder Vertrag genügt – Datum, Ort, Fristen und Aufgaben kommen von allein.\n🚆 Züge und Flüge werden live beobachtet, Verspätungen kommen aufs Handy.\n⏰ Kündigungsfristen, Ausweis, Garantie, TÜV: Erinnerung genau dann, wenn es Zeit wird.\n🎂 Geburtstage, Ferien und Brückentage für die ganze Familie im Blick.\nProbier's gleich aus: Tipp auf „+ Eintragen“ und fotografier eine Buchung oder einen Brief."],
-  ["Wie trage ich eine Buchung oder Mail ein?", "Unten auf „+ Eintragen“ tippen, oben „✍️ Freitext“ wählen und den Text der Mail einfügen (lange ins Feld tippen → Einfügen). Dann „Termine erkennen“. Ein PDF oder Foto vom Ticket lädst du mit „📎 Ticket, Foto oder PDF“ hoch. Auf Android geht es noch schneller: in der Mail auf „Teilen“ und „Kalender“ wählen."],
+  ["Wie trage ich eine Buchung oder Mail ein?", "Unten auf „+ Eintragen“ tippen, oben „💬 Schreiben“ wählen und den Text der Mail einfügen (lange ins Feld tippen → Einfügen). Dann „Termine erkennen“. Ein PDF oder Foto vom Ticket lädst du mit „📎 Ticket, Foto oder PDF“ hoch. Auf Android geht es noch schneller: in der Mail auf „Teilen“ und „Kalender“ wählen."],
   ["Wie hänge ich ein Ticket an eine vorhandene Reise?", "Die Reise im Kalender antippen. Unten im Feld „Dokumente“ auf „📎 Datei hinzufügen“ tippen und das Ticket (PDF oder Foto) auswählen. Danach „✨ Auswerten“ antippen und „Übernehmen“: Abfahrts- oder Abflugzeiten, Zug- bzw. Flugnummer, Aufgaben und Packliste kommen dann direkt in diese Reise."],
   ["Wie ändere ich die Farbe?", "Einen Eintrag antippen – unter „🎨 Farbe“ eine Farbe wählen. Für alle Einträge einer Art (z. B. alle Reisen): Menü ☰ → Anzeigen → Farben nach Art."],
   ["Wie gleiche ich mit Google ab?", "Das passiert von selbst: beim Öffnen der App und alle paar Minuten. Was du hier einträgst, landet auch in deinem Google Kalender – und damit in allen Kalender-Apps, die Google anzeigen (z. B. Business Kalender). Der Punkt am „G“ oben zeigt: grün = verbunden. Auf jedem Gerät musst du Google einmal verbinden."],
@@ -6181,7 +6183,7 @@ const HELP = [
   ["Geht das Tablet auch quer?", "Ja – einfach drehen. Im Querformat siehst du den ganzen Monat breiter."],
 ];
 const HELP_GUIDE = `Du bist die Hilfe der App PlanFlink (deutschsprachige Kalender-App, als App auf Handy/Tablet/PC). Antworte kurz (2–5 Sätze), freundlich, in einfachen Worten für ältere Menschen, mit konkreten Tipp-Schritten. Sprich die Person immer mit „du“ an (nie „Sie“). Erfinde keine Funktionen; wenn du etwas nicht sicher weißt, sag das.
-Bedienung: Unten rechts „+ Eintragen“ öffnet die Eingabe mit zwei Reitern: „✍️ Freitext“ (einfach schreiben oder Mail/WhatsApp/Buchung einfügen, auch PDF/Foto anhängen; die KI trägt ein) und „📋 Formular“ (Art wählen: Termin, Reise, Urlaub, Dienst, Abholen, Hinweis, Geburtstag, Umgang, Jahrestag, Frist, Kontakt; Felder ausfüllen; „Mehr Optionen“ für Wiederholung, Farbe, Notiz, Google-Kalender, Teilen).
+Bedienung: Unten rechts „+ Eintragen“ öffnet die Eingabe mit zwei Reitern: „💬 Schreiben“ (einfach schreiben oder Mail/WhatsApp/Buchung einfügen, auch PDF/Foto anhängen; die KI trägt ein) und „👆 Antippen“ (Schritt für Schritt). Das Formular mit allen Feldern gibt es über „Alles auf einmal bearbeiten (Formular)“ (Art wählen: Termin, Reise, Urlaub, Dienst, Abholen, Hinweis, Geburtstag, Umgang, Jahrestag, Frist, Kontakt; Felder ausfüllen; „Mehr Optionen“ für Wiederholung, Farbe, Notiz, Google-Kalender, Teilen).
 Dokumente an einen VORHANDENEN Eintrag hängen (Ticket, Flugticket, Hotelbuchung): den Eintrag im Kalender antippen → unten im Feld „Dokumente“ „📎 Datei hinzufügen“ → Datei wählen → „✨ Auswerten“ → „Übernehmen“. Dann landen Zeiten, Zug-/Flugnummer, Aufgaben (z. B. Stornofrist) und Packliste in genau diesem Eintrag. NICHT über „+ Eintragen“ – das legt einen neuen Eintrag an.
 Einen Eintrag antippen zeigt Details mit Knöpfen: Bearbeiten, Verschieben, Mit … teilen, Als Bild/Text, Packliste (Reisen), Route, Löschen; darüber „🎨 Farbe“ für diesen Eintrag.
 Menü ☰ oben rechts, in drei Gruppen: MEINS – Familie & Liebste (Geburtstage, Geschenkideen, Geburtstage übernehmen), Mit anderen teilen, Google Kalender (Kalender auswählen, abgleichen), Meine Dokumente (alle angehängten Dateien), Meine Fristen. EINSTELLUNGEN – Anzeigen (Seiten, Arten, Farben, Ferien & Bundesländer), Benachrichtigungen (pro Gerät einschalten, auch „Reisen ankündigen“), Hell / Dunkel, Schriftgröße. HILFE & KONTO – Hilfe, Tarif, Als App installieren, Konto (Passwort, Abmelden, Konto löschen).
