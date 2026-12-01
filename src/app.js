@@ -4447,8 +4447,8 @@ ${ASST_DAY ? (ASST_TO ? `Im Kalender gewählter Zeitraum: ${iso(ASST_DAY)} bis $
         if (famGroups().length && ev.type !== "birthday" && gWritable()) { const pick = famPick(ev.title + " " + (ev.note || "")) || famPick($("a-in")?.value || ""); if (pick) ev.gcal = pick; }
         if (SHR_ON() && ev.type !== "birthday") ev.shareTo = [...new Set([...shrPick(ev.title + " " + ($("a-in")?.value || "")), ...autoLs()])]; }
       if (validate(ev)) return null;
-      const dup = a.op === "add" ? dupOf(ev) : null;
-      return { op: a.op, id: a.id, event: ev, dup, nostore: ev.type === "deadline" && (!!a.event?.nostore || ["ausweis", "pass"].includes(ev.fk)), umst: ev.type === "abholen" ? umstClean(a.event?.pick?.umst) : [] };
+      const dup = a.op === "add" ? dupOf(ev) : null, into = a.op === "add" && !dup ? stayInto(ev, a.event) : null;
+      return { op: a.op, id: a.id, event: ev, dup, into, nostore: ev.type === "deadline" && (!!a.event?.nostore || ["ausweis", "pass"].includes(ev.fk)), umst: ev.type === "abholen" ? umstClean(a.event?.pick?.umst) : [] };
     }).filter(Boolean);
     // Nach dem Lesen: reine Verbindung (Zug, Flug, Bus) erkannt? Dann fragen, wofür sie ist
     const CONN = /\b(ICE|IC|EC|ECE|RE|RB|IRE|S\s?\d|U\s?\d|FLX|Bus|NJ|TGV|LH|EW|FR|U2|OS|LX|TK|KL|AF|BA)\s?\d{1,5}\b|Gleis|Bahnhof|Hbf|Flughafen|Abflug|Ankunft/i;
@@ -4472,6 +4472,17 @@ function dupOf(ev) {
   return (OIDX.get(iso(d)) || OCC_ALL.filter(o => sameDay(o.a, d))).find(o => { const B = W(evName(o.ev) + " " + o.ev.title);
     return [...A].some(w => B.has(w)) && (!ev.time || !o.ev.time || ev.time === o.ev.time); }) || null;
 }
+// Unterkunft (Hotel, Ferienwohnung …), die in eine schon eingetragene Reise fällt → als Unterkunft dieser Reise anbieten
+function stayInto(ev, raw) {
+  const d0 = parseIso(ev.from), d1 = parseIso(ev.to) || d0; if (!d0) return null;
+  const txt = `${ev.title} ${ev.place || ""} ${(raw?.stays || []).map(u => u?.name || "").join(" ")}`;
+  if (!STAY_RE.test(txt) || EVENT_RE.test(ev.title)) return null;
+  const t = OCC_ALL.filter(o => EV.includes(o.ev) && ["trip", "urlaub"].includes(o.ev.type) && !o.ev.repeat?.startsWith?.("y") && d0 >= addDays(o.a, -1) && d1 <= addDays(o.b, 1))
+    .sort((x, y) => dayDiff(x.a, x.b) - dayDiff(y.a, y.b))[0];
+  if (!t) return null;
+  const S = staysClean(raw?.stays), u = S[0] || {};
+  return { o: t, stay: { name: u.name || ev.title.replace(/^(unterkunft|übernachtung)\s*[:–-]?\s*/i, "") || ev.title, adr: u.adr || ev.place || "", von: u.von || ev.from, bis: u.bis || ev.to, ci: u.ci || "", co: u.co || "", room: u.room || "", ref: u.ref || "", info: u.info || "" } };
+}
 function actHtml(a, i) {
   if (a.op === "task") { const k = a.task, ev = k.ev && EV.find(e => e.id === k.ev);
     return `<label class="act"><input type="checkbox" checked data-act="${i}"><span class="body"><span class="tag add">☑️ Aufgabe</span><b>${esc(k.title)}</b><div class="note">${k.due ? `erledigen bis ${esc(fmtY(parseIso(k.due)))} – steht dann an dem Tag im Kalender` : "ohne Datum – steht in der Aufgabenliste"}${ev ? ` · zu „${esc(ev.title)}“` : ""}</div></span></label>`; }
@@ -4485,15 +4496,18 @@ function actHtml(a, i) {
   const e = a.op === "delete" ? old : a.event, ea = parseIso(e.from), eb = parseIso(e.to) || ea;
   const desc = [rngTxt(ea, eb, true), timeTxt(e), e.repeat && e.repeat !== "none" ? (e.repeat === "mwd" ? mwdTxt(ea) : repLabel(e.repeat)) : "", e.note, e.place ? "📍 " + e.place : ""].filter(Boolean).join(" · ");
   const was = a.op === "update" && old ? `<div class="note">vorher: ${esc(rngTxt(old.a, old.b, true))}${old.time ? " · " + esc(old.time) : ""}</div>` : "";
+  const intoN = a.op === "add" && a.into ? `<label class="tog act-into"><input type="checkbox" data-ainto="${i}" checked> Zur Reise „${esc(evName(a.into.o.ev))}“ (${esc(rngTxt(a.into.o.a, a.into.o.b))}) als Unterkunft hinzufügen – statt einer neuen Reise</label>` : "";
   const dupN = a.op === "add" && a.dup ? `<div class="note act-dup">⚠️ Steht schon im Kalender: ${esc(evName(a.dup.ev))} · ${esc(fmt(a.dup.a))}${a.dup.ev.time ? " " + esc(a.dup.ev.time) : ""} – nur ankreuzen, wenn du ihn doppelt willst</div>` : "";
-  return `<label class="act"><input type="checkbox"${a.dup ? "" : " checked"} data-act="${i}"><span class="body">${tag}<b>${esc(evName(e))}</b><div class="note">${esc(desc)}</div>${was}${dupN}
+  return `<label class="act"><input type="checkbox"${a.dup ? "" : " checked"} data-act="${i}"><span class="body">${tag}<b>${esc(evName(e))}</b><div class="note">${esc(desc)}</div>${was}${dupN}${intoN}
     ${a.op === "add" && canWrite && gWritable() ? `<div class="act-cal"><span class="note">${isShareCal(a.event.gcal) ? "👪 Geteilt mit:" : "Google:"}</span><select data-acal="${i}" aria-label="Google-Kalender">${gCalOptions(a.event.gcal)}</select></div>` : ""}
     ${a.op === "add" && SHR_ON() && a.event.type !== "birthday" ? (SHR.contacts.length ? `<div class="act-sh"><span class="note">👥 Teilen mit:</span>${shrChips(`data-ash${i}`, a.event.shareTo || [])}</div>`
       : `<div class="act-sh"><span class="note">👥 Mit jemandem teilen? </span><button type="button" class="link" id="mi-share">Person einladen</button></div>`) : ""}
     ${a.op !== "delete" ? `<button type="button" class="link" data-adjust="${i}">Anpassen</button>` : ""}</span></label>`;
 }
 async function applyAssistant() {
-  const picked = asstActions.map((a, i) => a.op === "add" && document.querySelector(`[data-acal="${i}"]`) ? { ...a, event: { ...a.event, gcal: document.querySelector(`[data-acal="${i}"]`).value } } : a)
+  const intoOn = i => !!document.querySelector(`[data-ainto="${i}"]`)?.checked;
+  const picked = asstActions.map((a, i) => a.op === "add" && a.into && intoOn(i) ? (() => { const tr = a.into.o.ev, nt = [tr.note, a.event.note].filter(Boolean).join("\n\n");
+      return { op: "update", id: tr.id, intoStay: true, event: { ...plain(tr), stays: staysClean([...(tr.stays || []), a.into.stay]), note: nt } }; })() : a).map((a, i) => a.op === "add" && document.querySelector(`[data-acal="${i}"]`) ? { ...a, event: { ...a.event, gcal: document.querySelector(`[data-acal="${i}"]`).value } } : a)
     .map((a, i) => a.op === "add" && document.querySelector(`[data-ash${i}]`) ? { ...a, event: { ...a.event, ...shSplit(chipSel(`data-ash${i}`)) } } : a)
     .filter((_, i) => document.querySelector(`[data-act="${i}"]`)?.checked);
   if (!picked.length) { closeSheet(); return; }
@@ -5514,7 +5528,7 @@ function wzClick(id, el) {
 const THEMES = [["auto", "◐", "Auto"], ["light", "☀", "Hell"], ["dark", "☾", "Dunkel"]];
 let themeIdx = Math.max(0, THEMES.findIndex(x => x[0] === store.get("ft27-theme")));
 function applyDirect() { const l = $("direct-lbl"); let on = false; try { on = localStorage.getItem("mk-consent") === "yes"; } catch (e) {} if (l) l.textContent = on ? "Ja" : "Nein"; }
-function applyFs() { const z = store.get("ft-fs") || "1"; document.documentElement.style.setProperty("--z", z); const l = $("fs-lbl"); if (l) l.textContent = z === "1.25" ? "Sehr groß" : z === "1.12" ? "Groß" : "Normal"; }
+function applyFs() { const z = store.get("ft-fs") || "1"; document.documentElement.style.setProperty("--z", z); document.documentElement.dataset.fs = z; document.querySelectorAll("[data-fsset]").forEach(b => { b.classList.toggle("on", b.dataset.fsset === z); b.setAttribute("aria-pressed", b.dataset.fsset === z); }); const l = $("fs-lbl"); if (l) l.textContent = z === "1.25" ? "Sehr groß" : z === "1.12" ? "Groß" : "Normal"; }
 applyFs(); applyDirect();
 function toggleMenu() { const m = $("menu"); if (!m) return; const open = m.hidden; m.hidden = !open; $("menu-btn").setAttribute("aria-expanded", String(open));
   if (open) { $("mi-google").hidden = !mcp; $("mi-fam").hidden = !canWrite; $("mi-docs").hidden = !canWrite; $("mi-fristen").hidden = !canWrite; $("mi-share").hidden = !SHR_ON();
@@ -5620,6 +5634,7 @@ document.addEventListener("click", ev => {
   if ((el = q("#menu [data-mi]"))) { closeMenu(); }
   if (!q("#menu") && !q("#menu-btn")) closeMenu();
   if ((el = q("[data-wzdel]"))) { WZ.manual.splice(+el.dataset.wzdel, 1); renderWz(); return; }
+  if ((el = q("[data-fsset]"))) { store.set("ft-fs", el.dataset.fsset); applyFs(); return; }
   if ((el = q("[data-gaccoff]"))) { const n = +el.dataset.gaccoff; if (el.dataset.sure !== "1") { el.dataset.sure = "1"; el.textContent = "Wirklich trennen?"; el.classList.add("danger"); setTimeout(() => { if (el.isConnected) { el.dataset.sure = ""; el.textContent = "Trennen"; el.classList.remove("danger"); } }, 4000); return; } el.disabled = true; el.textContent = "Trenne …"; gAccOff(n); return; }
   if ((el = q("[data-wzcal]"))) { const s2 = new Set(selectedCals()), c = el.dataset.wzcal; s2.has(c) ? s2.delete(c) : s2.add(c); if (!s2.size) s2.add("primary"); gSel = s2; saveGSel(s2); resetGoogleWatches(); if (sheetMode === "gpick" && !$("sheet").hidden) { showGCalPick(); return; } renderWz(); return; }
   if ((el = q("[data-wzpick]"))) { const k = el.dataset.wzpick; WZ.picked[k] = !WZ.picked[k]; renderWz(); return; }
