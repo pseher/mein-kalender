@@ -12,7 +12,7 @@
 @font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/app/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
 </style>
 <script src="/app/supabase.js"></script>
-<script>window.MK_CFG = {"supabaseUrl":"https://vhwajjbrpibdurlovrrz.supabase.co","supabaseKey":"sb_publishable_wOU5-8_B56PuRY1vc0xORw_KN06k_45","workerUrl":"https://mein-kalender-ki.pseher.workers.dev","googleClientId":"566791454009-5a0uge7bp0841v6spfp4sipvhdn2t7vh.apps.googleusercontent.com"}; window.MK_BUILD = "20261201205654";</script>
+<script>window.MK_CFG = {"supabaseUrl":"https://vhwajjbrpibdurlovrrz.supabase.co","supabaseKey":"sb_publishable_wOU5-8_B56PuRY1vc0xORw_KN06k_45","workerUrl":"https://mein-kalender-ki.pseher.workers.dev","googleClientId":"566791454009-5a0uge7bp0841v6spfp4sipvhdn2t7vh.apps.googleusercontent.com"}; window.MK_BUILD = "20261201205925";</script>
 <script>
 // =================== Eigene App: Ersatz für die claude.ai-Schnittstellen ===================
 // Stellt window.claude.use(...) mit denselben Formen bereit, die der Kalender aus dem Artefakt kennt:
@@ -1824,16 +1824,20 @@ const TYPES = {
   contact:  { label: "Kontakt halten",   color: "--c-contact" },
   google:   { label: "Google Kalender",  color: "--gcal" }
 };
-const REPEAT = { none: "einmalig", d1: "täglich", weekly: "wöchentlich", w2: "alle 2 Wochen", w3: "alle 3 Wochen", w4: "alle 4 Wochen", monthly: "monatlich", m2: "alle 2 Monate", m3: "alle 3 Monate (vierteljährlich)", m6: "alle 6 Monate (halbjährlich)", yearly: "jährlich", every2y: "alle 2 Jahre", y3: "alle 3 Jahre", y5: "alle 5 Jahre" };
+const REPEAT = { none: "einmalig", d1: "täglich", weekly: "wöchentlich", w2: "alle 2 Wochen", w3: "alle 3 Wochen", w4: "alle 4 Wochen", monthly: "monatlich (gleiches Datum)", mwd: "monatlich (gleicher Wochentag, z. B. 1. Freitag)", m2: "alle 2 Monate", m3: "alle 3 Monate (vierteljährlich)", m6: "alle 6 Monate (halbjährlich)", yearly: "jährlich", every2y: "alle 2 Jahre", y3: "alle 3 Jahre", y5: "alle 5 Jahre" };
 // Wiederholung als Einheit + Abstand: "w2" = alle 2 Wochen, "y3" = alle 3 Jahre (alte Werte weekly/monthly/yearly/every2y bleiben gültig)
-const repSpec = k => ({ weekly: { u: "w", n: 1 }, monthly: { u: "m", n: 1 }, yearly: { u: "y", n: 1 }, every2y: { u: "y", n: 2 } })[k] || (/^([dwmy])(\d{1,3})$/.test(k || "") ? { u: k[0], n: Math.max(1, +k.slice(1)) } : null);
+const repSpec = k => ({ weekly: { u: "w", n: 1 }, monthly: { u: "m", n: 1 }, mwd: { u: "m", n: 1, wd: true }, yearly: { u: "y", n: 1 }, every2y: { u: "y", n: 2 } })[k] || (/^([dwmy])(\d{1,3})$/.test(k || "") ? { u: k[0], n: Math.max(1, +k.slice(1)) } : null);
 const REP_U = { d: ["Tag", "Tage"], w: ["Woche", "Wochen"], m: ["Monat", "Monate"], y: ["Jahr", "Jahre"] };
 const repLabel = k => REPEAT[k] || (repSpec(k) ? `alle ${repSpec(k).n} ${REP_U[repSpec(k).u][1]}` : "einmalig");
 // „Jeden Mittwoch“, „Jeden Monat am 4.“ … – für die Detailansicht
+const mwdTxt = d => { const q = nthWd(d); return `Jeden ${q.n < 0 ? "letzten" : q.n + "."} ${WDL[q.wd]} im Monat`; };
 const repSay = e => { const r = e.repeat, wd = WDL[e.a.getDay()];
-  if (r === "weekly") return `Jeden ${wd}`; if (r === "monthly") return `Jeden Monat am ${e.a.getDate()}.`; if (r === "yearly") return `Jedes Jahr am ${e.a.getDate()}. ${MON[e.a.getMonth()]}`; if (r === "daily") return "Jeden Tag";
+  if (r === "weekly") return `Jeden ${wd}`; if (r === "monthly") return `Jeden Monat am ${e.a.getDate()}.`; if (r === "mwd") return mwdTxt(e.a); if (r === "yearly") return `Jedes Jahr am ${e.a.getDate()}. ${MON[e.a.getMonth()]}`; if (r === "daily") return "Jeden Tag";
   const sp = repSpec(r); if (sp?.u === "w") return sp.n === 1 ? `Jeden ${wd}` : `Alle ${sp.n} Wochen am ${wd}`; return repLabel(r)[0].toUpperCase() + repLabel(r).slice(1); };
-const repStep = (a0, sp, i) => { const k = i * sp.n; if (sp.u === "d") return addDays(a0, k); if (sp.u === "w") return addDays(a0, 7 * k);
+// „jeden 1. Freitag“: n-ter Wochentag im Monat; ein 5. Wochentag gilt als „letzter“
+const nthWd = d => { const n = Math.ceil(d.getDate() / 7), last = d.getDate() + 7 > new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return { n: n >= 5 ? -1 : n, wd: d.getDay(), last }; };
+const nthWdIn = (y, m, n, wd) => { if (n < 0) { const L = new Date(y, m + 1, 0); return new Date(y, m, L.getDate() - ((L.getDay() - wd + 7) % 7)); } const f = new Date(y, m, 1); return new Date(y, m, 1 + ((wd - f.getDay() + 7) % 7) + (n - 1) * 7); };
+const repStep = (a0, sp, i) => { const k = i * sp.n; if (sp.wd) { const q = nthWd(a0); return nthWdIn(a0.getFullYear(), a0.getMonth() + k, q.n, q.wd); } if (sp.u === "d") return addDays(a0, k); if (sp.u === "w") return addDays(a0, 7 * k);
   const y = a0.getFullYear() + (sp.u === "y" ? k : 0), m = a0.getMonth() + (sp.u === "m" ? k : 0); return new Date(y, m, Math.min(a0.getDate(), new Date(y, m + 1, 0).getDate())); };
 const REMIND_DEF = { birthday: 20, anniversary: 7, deadline: 7 };
 // Fristen & Papierkram: Art → Symbol, Vorschlagstitel, Vorwarnzeit (Tage), läuft automatisch weiter (Jahre)
@@ -3162,7 +3166,7 @@ function renderUp() {
   if (canWrite) osmPrefetch();
 }
 // ---- Kompakte Heute-Seite: eine Liste „Heute & Morgen“, der Rest auf Wunsch ----
-const FOCUS_OPEN = { week: false, tasks: false, rem: false };
+const FOCUS_OPEN = { week: store.get("ft-fwk") !== "0", tasks: false, rem: false };   /* „Nächste 14 Tage“ offen, bis man es zuklappt */
 function renderFocus() {
   const sec = $("sec-focus"); if (!sec) return;
   if (SHOW.full || (dbState !== "ready" && !EV.length)) { sec.hidden = true; return; }   // auch bei kurzer Verbindungsstörung mit vorhandenen Daten zeigen
@@ -5417,7 +5421,8 @@ function gRecur(v) {
   const sp = repSpec(v.repeat); if (!sp) return null;
   const F = { d: "DAILY", w: "WEEKLY", m: "MONTHLY", y: "YEARLY" }[sp.u], u = v.until ? `;UNTIL=${v.until.replace(/-/g, "")}T235959Z` : "";
   const ex = (v.skip || []).map(d => v.time ? `EXDATE;TZID=${Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin"}:${d.replace(/-/g, "")}T${v.time.replace(":", "")}00` : `EXDATE;VALUE=DATE:${d.replace(/-/g, "")}`);
-  return [`RRULE:FREQ=${F}${sp.n > 1 ? `;INTERVAL=${sp.n}` : ""}${u}`, ...ex];
+  const by = sp.wd && parseIso(v.from) ? (q => `;BYDAY=${q.n}${["SU", "MO", "TU", "WE", "TH", "FR", "SA"][q.wd]}`)(nthWd(parseIso(v.from))) : "";
+  return [`RRULE:FREQ=${F}${sp.n > 1 ? `;INTERVAL=${sp.n}` : ""}${by}${u}`, ...ex];
 }
 const gIdOf = p => typeof p === "object" && p ? String(p.id || p.event?.id || p.eventId || "") : "";
 async function gCreate(v) {
@@ -5773,7 +5778,7 @@ function renderTap() {
   else if (s === "oft") body = `<h3 class="tp-q">Wie oft möchtest du dich melden?</h3><div class="tp-g tp-wide">${[[2, "Alle 2 Wochen"], [4, "Alle 4 Wochen"], [8, "Alle 8 Wochen"], [13, "Alle 3 Monate"]].map(([k, l]) => chip("data-tpoft", k, l, t.every === k)).join("")}</div>`;
   else if (s === "x-ort") { const P = tapPlaces(); body = `<h3 class="tp-q">${ty === "trip" || ty === "urlaub" ? "Unterkunft oder Ort?" : "Wo ist das?"}</h3>${P.length ? `<div class="tp-g tp-wide">${P.map(x => chip("data-tpplace", x, esc(x), x === t.place)).join("")}</div>` : ""}
     ${own("Ort oder Adresse", P.includes(t.place) ? "" : t.place, "tp-place-go", "tp-place", "Fertig")}<div id="tp-place-sug" class="osm-sug" hidden></div>`; }
-  else if (s === "x-rep") { const hint = tapRepHint(), opts = [["none", "Nur einmal"], ["weekly", "Jede Woche"], ["w2", "Alle 2 Wochen"], ["monthly", "Jeden Monat"], ["m3", "Alle 3 Monate"], ["m6", "Alle 6 Monate"], ["yearly", "Jedes Jahr"]];
+  else if (s === "x-rep") { const hint = tapRepHint(), opts = [["none", "Nur einmal"], ["weekly", "Jede Woche"], ["w2", "Alle 2 Wochen"], ["monthly", t.date ? `Jeden Monat am ${t.date.getDate()}.` : "Jeden Monat"], ...(t.date ? [["mwd", mwdTxt(t.date)]] : []), ["m3", "Alle 3 Monate"], ["m6", "Alle 6 Monate"], ["yearly", "Jedes Jahr"]];
     if (hint && !opts.some(([k]) => k === hint)) opts.splice(1, 0, [hint, REPEAT[hint] || repLabel(hint)]);
     body = `<h3 class="tp-q">Wie oft?</h3><div class="tp-g tp-wide">${opts.map(([k, l]) => chip("data-tprep", k, esc(l) + (k === hint ? ' <small class="tp-sug">Vorschlag</small>' : ""), (t.rep || "none") === k)).join("")}</div>`; }
   else if (s === "x-until") { const d0 = t.date || TODAY, opts = [["", "Ohne Ende"], [iso(new Date(d0.getFullYear(), 11, 31)), "Bis Jahresende"], [iso(addDays(d0, 91)), "3 Monate lang"], [iso(addDays(d0, 182)), "6 Monate lang"], [iso(addDays(d0, 365)), "1 Jahr lang"]];
@@ -5796,7 +5801,7 @@ function renderTap() {
     const xlbl = k => k === "datei" ? ({ abholen: "🎫 Ticket", trip: "🎫 Ticket/Buchung", urlaub: "🎫 Buchung", deadline: "📎 Vertrag" }[ty] || "📎 Datei") + ((t.edit?.files || []).length ? ` (${t.edit.files.length})` : "") : k === "ort" && (ty === "trip" || ty === "urlaub") ? "📍 Unterkunft" : k === "notiz" && ty === "birthday" ? "🎁 Geschenkidee" : `${TAP_X[k][0]} ${TAP_X[k][1]}`;
     const au = t.auto && Object.keys(t.auto).length ? `<p class="tp-auto">✨ Vorgeschlagen wie bei deinen bisherigen Einträgen „${esc(t.title)}“ – bitte kurz prüfen.</p>` : "";
     body = `<h3 class="tp-q">Passt das so?</h3>${au}<div class="tp-sum">${tapSummary()}
-      ${t.place && ty !== "abholen" ? xLine("ort", XL.ort, t.place) : ""}${t.rep && t.rep !== "none" ? xLine("rep", "Wie oft", (REPEAT[t.rep] || repLabel(t.rep)) + (t.until ? " · bis " + fmtY(parseIso(t.until)) : " · ohne Ende")) : ""}${t.note ? xLine("notiz", XL.notiz, t.note) : ""}${t.sh ? xLine("teilen", "Teilen", t.sh.length ? t.sh.length + " Person(en)" : "nur ich") : ""}</div>
+      ${t.place && ty !== "abholen" ? xLine("ort", XL.ort, t.place) : ""}${t.rep && t.rep !== "none" ? xLine("rep", "Wie oft", (t.rep === "mwd" && t.date ? mwdTxt(t.date) : REPEAT[t.rep] || repLabel(t.rep)) + (t.until ? " · bis " + fmtY(parseIso(t.until)) : " · ohne Ende")) : ""}${t.note ? xLine("notiz", XL.notiz, t.note) : ""}${t.sh ? xLine("teilen", "Teilen", t.sh.length ? t.sh.length + " Person(en)" : "nur ich") : ""}</div>
     ${free.length ? `<p class="tp-xh">Noch etwas dazu? <small>(freiwillig)</small></p><div class="tp-x">${free.map(k => `<button type="button" class="tp-xc" data-tpedit="x-${k}">${xlbl(k)}</button>`).join("")}</div>` : ""}
     ${(ty === "dienst" && (t.days || []).length > 1) || ty === "aufgabe" ? "" : `<button type="button" class="link tp-more" id="tp-more">Alles auf einmal bearbeiten (Formular)</button>`}
     <div class="btnrow tp-save"><button type="button" class="btn accent wide" id="tp-save">Speichern</button></div>`; }
@@ -6025,7 +6030,7 @@ Felder für neue/geänderte eigene Termine:
 - title: kurz. Bei "birthday" nur der Name der Person.
 - from, to: "YYYY-MM-DD" (to = from bei einem Tag)
 - time, endTime: "HH:MM" oder ""
-- repeat: "none" | "d1" (täglich) | "weekly" | "w2" (alle 2 Wochen, z. B. Müllabfuhr) | "w4" | "monthly" | "m3" | "m6" | "yearly" | "every2y" | "y3" (alle 3 Jahre, z. B. Vorsorge) | allgemein "<d|w|m|y><Zahl>" (Geburtstage immer "yearly")
+- repeat: "none" | "d1" (täglich) | "weekly" | "w2" (alle 2 Wochen, z. B. Müllabfuhr) | "w4" | "monthly" (gleiches Datum) | "mwd" (gleicher Wochentag im Monat, z. B. „jeden 1. Freitag“, „jeden letzten Montag“ – from = erstes solches Datum) | "m3" | "m6" | "yearly" | "every2y" | "y3" (alle 3 Jahre, z. B. Vorsorge) | allgemein "<d|w|m|y><Zahl>" (Geburtstage immer "yearly")
 - birthYear: Zahl oder 0
 - note: kurze Zusatzinfo auf Deutsch oder ""
 - mode: Anreise bei Reisen: "zug" | "flug" | "bus" | "auto" | "rad" | "" (nur wenn eindeutig)
@@ -6126,7 +6131,7 @@ function actHtml(a, i) {
   const old = a.id && EV.find(e => e.id === a.id);
   const tag = a.op === "add" ? `<span class="tag add">Neu</span>` : a.op === "update" ? `<span class="tag upd">Ändern</span>` : `<span class="tag del">Löschen</span>`;
   const e = a.op === "delete" ? old : a.event, ea = parseIso(e.from), eb = parseIso(e.to) || ea;
-  const desc = [rngTxt(ea, eb, true), timeTxt(e), e.repeat && e.repeat !== "none" ? repLabel(e.repeat) : "", e.note, e.place ? "📍 " + e.place : ""].filter(Boolean).join(" · ");
+  const desc = [rngTxt(ea, eb, true), timeTxt(e), e.repeat && e.repeat !== "none" ? (e.repeat === "mwd" ? mwdTxt(ea) : repLabel(e.repeat)) : "", e.note, e.place ? "📍 " + e.place : ""].filter(Boolean).join(" · ");
   const was = a.op === "update" && old ? `<div class="note">vorher: ${esc(rngTxt(old.a, old.b, true))}${old.time ? " · " + esc(old.time) : ""}</div>` : "";
   const dupN = a.op === "add" && a.dup ? `<div class="note act-dup">⚠️ Steht schon im Kalender: ${esc(evName(a.dup.ev))} · ${esc(fmt(a.dup.a))}${a.dup.ev.time ? " " + esc(a.dup.ev.time) : ""} – nur ankreuzen, wenn du ihn doppelt willst</div>` : "";
   return `<label class="act"><input type="checkbox"${a.dup ? "" : " checked"} data-act="${i}"><span class="body">${tag}<b>${esc(evName(e))}</b><div class="note">${esc(desc)}</div>${was}${dupN}
@@ -7321,7 +7326,7 @@ document.addEventListener("click", ev => {
   if ((el = q("#f-artchg"))) { document.querySelector(".tchips.f-tclosed")?.classList.remove("f-tclosed"); el.remove(); return; }
   if ((el = q("#f-time-x"))) { fTimeOpen = false; $("f-time").value = ""; $("f-end").value = ""; $("f-time-wrap").hidden = true; $("f-time-add").hidden = false; qMark(); return; }
   if ((el = q("[data-qt]"))) { timeOpen(el.dataset.qt); $("f-time").dispatchEvent(new Event("change", { bubbles: true })); return; }
-  if ((el = q("[data-focus]"))) { const k = el.dataset.focus; FOCUS_OPEN[k] = !FOCUS_OPEN[k]; renderFocus(); if (FOCUS_OPEN[k]) $(k === "week" ? "sec-next" : k === "tasks" ? "sec-tasks" : "sec-soon")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); if (k === "tasks" && FOCUS_OPEN.tasks && !TASKS.some(t => !t.done)) $("tk-in")?.focus(); return; }
+  if ((el = q("[data-focus]"))) { const k = el.dataset.focus; FOCUS_OPEN[k] = !FOCUS_OPEN[k]; if (k === "week") store.set("ft-fwk", FOCUS_OPEN.week ? "1" : "0"); renderFocus(); if (FOCUS_OPEN[k]) $(k === "week" ? "sec-next" : k === "tasks" ? "sec-tasks" : "sec-soon")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); if (k === "tasks" && FOCUS_OPEN.tasks && !TASKS.some(t => !t.done)) $("tk-in")?.focus(); return; }
   if ((el = q("[data-placeno]"))) { const S = noPlace(); S.add(el.dataset.placeno); store.set("ft-noplace", JSON.stringify([...S].slice(-300))); const b = $("place-sug"); if (b) b.hidden = true; toast("Gemerkt – bei diesem Titel frage ich nicht mehr nach einem Ort"); renderAll(); return; }
   if ((el = q("[data-placeset]"))) { const o = sheetCtx && findOcc(sheetCtx.id, sheetCtx.a); if (o) setPlace(o, el.dataset.placeset); return; }
   if ((el = q("[data-osm]")) && el.dataset.osmst && el.dataset.osmin !== "tp-place") { const f = $(el.dataset.osmin || "f-place"), st = el.dataset.osmst, c = el.dataset.osmcity;
