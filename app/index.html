@@ -12,7 +12,7 @@
 @font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/app/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
 </style>
 <script src="/app/supabase.js"></script>
-<script>window.MK_CFG = {"supabaseUrl":"https://vhwajjbrpibdurlovrrz.supabase.co","supabaseKey":"sb_publishable_wOU5-8_B56PuRY1vc0xORw_KN06k_45","workerUrl":"https://mein-kalender-ki.pseher.workers.dev","googleClientId":"566791454009-5a0uge7bp0841v6spfp4sipvhdn2t7vh.apps.googleusercontent.com"}; window.MK_BUILD = "20261201204451";</script>
+<script>window.MK_CFG = {"supabaseUrl":"https://vhwajjbrpibdurlovrrz.supabase.co","supabaseKey":"sb_publishable_wOU5-8_B56PuRY1vc0xORw_KN06k_45","workerUrl":"https://mein-kalender-ki.pseher.workers.dev","googleClientId":"566791454009-5a0uge7bp0841v6spfp4sipvhdn2t7vh.apps.googleusercontent.com"}; window.MK_BUILD = "20261201205654";</script>
 <script>
 // =================== Eigene App: Ersatz für die claude.ai-Schnittstellen ===================
 // Stellt window.claude.use(...) mit denselben Formen bereit, die der Kalender aus dem Artefakt kennt:
@@ -1487,6 +1487,12 @@ svg.lic { display: inline-block; vertical-align: -0.2em; flex: none; }
 .btn:has(svg.lic), .emode button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
 .actbar .act span svg.lic { display: block; }
 .a-how li svg.lic { color: var(--both); margin-top: 2px; }
+.mi svg.mic { flex: none; color: var(--muted); width: 22px; height: 22px; margin: 0 2px; }
+.mi .mi-t { display: grid; gap: 1px; min-width: 0; text-align: left; }
+.mi .mi-t small { font-size: 12.5px; color: var(--muted); font-weight: 400; line-height: 1.3; }
+.mi { min-height: 52px; padding-block: 6px; }
+.mi.sm { min-height: 44px; }
+.mi-legal { padding-left: 46px !important; }
 </style>
 
 <div class="wrap" lang="de">
@@ -1498,23 +1504,23 @@ svg.lic { display: inline-block; vertical-align: -0.2em; flex: none; }
     <button type="button" class="tb-b tb-g" id="g-btn" hidden aria-label="Google Kalender: Status und abgleichen"><span id="g-lbl">G</span><i id="g-dot"></i><span class="badge" id="g-badge" hidden></span></button>
     <button type="button" class="tb-b" id="menu-btn" aria-label="Menü" aria-expanded="false" aria-controls="menu"><span class="hb" aria-hidden="true"></span><i class="rdot" id="menu-dot" hidden></i></button></div>
     <nav class="menu" id="menu" hidden aria-label="Menü">
-      <div class="mi-g">Meins</div>
-      <button type="button" class="mi" data-mi id="mi-fam"><i class="dotc" style="--c:var(--event)"></i>Familie &amp; Liebste<i class="rdot inl" id="mi-fam-dot" hidden></i></button>
-      <button type="button" class="mi" data-mi id="mi-share"><i class="dotc" style="--c:var(--both)"></i>Mit anderen teilen</button>
-      <button type="button" class="mi" data-mi id="mi-google"><i class="dotc" style="--c:var(--gcal)"></i>Google Kalender</button>
-      <button type="button" class="mi" data-mi id="mi-docs"><i class="dotc" style="--c:var(--trip)"></i>Meine Dokumente<em id="mi-docs-n"></em></button>
-      <button type="button" class="mi" data-mi id="mi-fristen"><i class="dotc" style="--c:var(--c-deadline, #d50000)"></i>Meine Fristen<em id="mi-fr-n"></em></button>
-      <button type="button" class="mi" data-mi id="mi-admin" hidden><i class="dotc" style="--c:var(--c-deadline, #d50000)"></i>Betreiber-Dashboard</button>
+      <div class="mi-g">Mein Kalender</div>
+      <button type="button" class="mi" data-mi id="mi-google"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9.5 14.5l2 2 3.5-4"/></svg><span class="mi-t">Google Kalender<small>Welche Kalender erscheinen, abgleichen</small></span></button>
+      <button type="button" class="mi" data-mi id="mi-share"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.7-3 2.9-4.7 5.5-4.7s4.8 1.7 5.5 4.7"/><circle cx="16.8" cy="9.5" r="2.5"/><path d="M15.8 14.9c2.3.1 4 1.6 4.7 4.1"/></svg><span class="mi-t">Mit anderen teilen<small>Partner, Familie, Freunde einladen</small></span></button>
+      <button type="button" class="mi" data-mi id="mi-fam"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="mi-t">Familie &amp; Liebste<small>Geburtstage, Geschenkideen</small></span><i class="rdot inl" id="mi-fam-dot" hidden></i></button>
+      <button type="button" class="mi" data-mi id="mi-fristen"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="mi-t">Fristen<small>Verträge, Ausweise, TÜV – mit Erinnerung</small></span><em id="mi-fr-n"></em></button>
+      <button type="button" class="mi" data-mi id="mi-docs"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4.5 4.5v12.5H7z"/><path d="M14 3.5V8h4.5M9.5 12.5h6M9.5 16h6"/></svg><span class="mi-t">Dokumente<small>Tickets, Buchungen, Briefe</small></span><em id="mi-docs-n"></em></button>
       <div class="mi-g">Einstellungen</div>
-      <button type="button" class="mi" data-mi id="show-btn"><i class="dotc" style="--c:var(--both)"></i>Anzeigen<em class="mi-v">Seiten, Arten, Farben, Ferien</em><i class="rdot inl" id="mi-set-dot" hidden></i></button>
-      <button type="button" class="mi" data-mi id="mi-notify" hidden><i class="dotc" style="--c:var(--deadline, var(--both))"></i>Benachrichtigungen<em class="mi-v" id="mi-notify-v"></em></button>
-      <button type="button" class="mi" id="theme-btn" aria-label="Hell oder dunkel wechseln"><i class="dotc" style="--c:var(--muted)"></i>Hell / Dunkel<em><span id="theme-ico" aria-hidden="true">◐</span> <span id="theme-lbl">Auto</span></em></button>
-      <button type="button" class="mi" id="direct-btn" aria-label="Startseite überspringen"><i class="dotc" style="--c:var(--muted)"></i>planflink.de öffnet direkt den Kalender<em id="direct-lbl">Nein</em></button>
-      <button type="button" class="mi" id="fs-btn" aria-label="Schriftgröße wechseln"><i class="dotc" style="--c:var(--muted)"></i>Schriftgröße<em id="fs-lbl">Normal</em></button>
+      <button type="button" class="mi" data-mi id="show-btn"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="mi-t">Anzeige<small>Was im Kalender steht, Farben, Ferien</small></span><i class="rdot inl" id="mi-set-dot" hidden></i></button>
+      <button type="button" class="mi" data-mi id="mi-notify" hidden><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="mi-t">Erinnerungen aufs Handy</span><em class="mi-v" id="mi-notify-v"></em></button>
+      <button type="button" class="mi" id="theme-btn" aria-label="Hell oder dunkel wechseln"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5z" fill="currentColor" stroke="none"/></svg><span class="mi-t">Hell / Dunkel</span><em><span id="theme-ico" aria-hidden="true">◐</span> <span id="theme-lbl">Auto</span></em></button>
+      <button type="button" class="mi" id="fs-btn" aria-label="Schriftgröße wechseln"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18 8.5 6h1L14 18M5.7 14h6.6M15 18l2.8-7h.4L21 18M15.9 16h4.2"/></svg><span class="mi-t">Schriftgröße</span><em id="fs-lbl">Normal</em></button>
+      <button type="button" class="mi" id="direct-btn" aria-label="Startseite überspringen"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6.5 9.5V20h11V9.5"/></svg><span class="mi-t">Direkt zum Kalender<small>planflink.de überspringt die Startseite</small></span><em id="direct-lbl">Nein</em></button>
       <div class="mi-g">Hilfe &amp; Konto</div>
-      <button type="button" class="mi" data-mi id="mi-help"><i class="dotc" style="--c:var(--c-info, var(--both))"></i>Hilfe – Wie geht …?</button>
-      <button type="button" class="mi" data-mi id="mi-plan" hidden><i class="dotc" style="--c:var(--both)"></i> Tarif</button>
-      <button type="button" class="mi" data-mi id="open-a2hs"><i class="dotc" style="--c:var(--muted)"></i>Als App installieren</button>
+      <button type="button" class="mi" data-mi id="mi-help"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1.1.9-1.1 1.6v.4M12 16.8v.2"/></svg><span class="mi-t">Hilfe<small>Wie geht …? Frag einfach</small></span></button>
+      <button type="button" class="mi" data-mi id="mi-plan" hidden><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.3L12 15.9 7.1 18.6l1.1-5.3-4-3.7 5.4-.6z"/></svg><span class="mi-t">Tarif</span><em id="mi-plan-v"></em></button>
+      <button type="button" class="mi" data-mi id="open-a2hs"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3M10 18.5h4"/></svg><span class="mi-t">Als App installieren</span></button>
+      <button type="button" class="mi sm" data-mi id="mi-admin" hidden><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="mi-t">Betreiber-Dashboard</span></button>
       <div class="mi-legal"><a data-mi href="https://planflink.de/?info&back=1" target="_blank" rel="noopener">Über</a><a data-mi href="https://planflink.de/impressum.html" target="_blank" rel="noopener">Impressum</a><a data-mi href="https://planflink.de/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><a data-mi href="https://planflink.de/ki-hinweise.html" target="_blank" rel="noopener">KI-Hinweise</a></div>
     </nav>
   </header>
@@ -1992,8 +1998,8 @@ let weekStart = monday(TODAY < START ? START : TODAY > END ? END : TODAY);
 let selDay = null, moving = null, sheetMode = null, sheetCtx = null;
 
 // =================== Anzeigen (ein-/ausblenden) ===================
-const SHOW_DEF = { be: true, st: true, both: true, hol: true, br: true, own: true, bday: true, season: true, bundle: true, full: false, hide: [] };   // hide: Arten, die nicht im Kalender stehen (Erinnerungen kommen trotzdem)
-let SHOW = (() => { try { const v = { ...SHOW_DEF, ...JSON.parse(store.get("ft-show") || "{}") }; if (!store.get("ft-show-v2")) { if (Array.isArray(v.hide) && v.hide.length === 1 && v.hide[0] === "deadline") v.hide = []; store.set("ft-show-v2", "1"); } return v; } catch { return { ...SHOW_DEF }; } })();   /* Fristen früher standardmäßig ausgeblendet */
+const SHOW_DEF = { be: true, st: true, both: true, hol: true, br: true, own: true, bday: true, season: true, bundle: true, full: false, hide: ["deadline"] };   // hide: Arten, die nicht im Kalender stehen (Erinnerungen kommen trotzdem)
+let SHOW = (() => { try { const v = { ...SHOW_DEF, ...JSON.parse(store.get("ft-show") || "{}") }; return v; } catch { return { ...SHOW_DEF }; } })();   /* Fristen früher standardmäßig ausgeblendet */
 function tintOf(d) {
   if (!d) return "";
   if (jointOn() && (winOf(d.dt) || d.allF)) return "tog";
@@ -7171,6 +7177,7 @@ function applyTheme() {
 let toastT;
 // Rückmeldung nach dem Eintragen: was, wann, wohin – mit Sprung zum Tag
 function savedToast(v, verb, undo) { const d = parseIso(v.from); if (!d) return toast(verb[0].toUpperCase() + verb.slice(1), undo);
+  if (v.type === "deadline" && (SHOW.hide || []).includes("deadline")) return toast({ head: `${v.title || "Frist"} gemerkt`, sub: `fällig ${fmt(d)} · steht unter ☰ → Fristen, du wirst rechtzeitig erinnert` }, undo);
   if (v.type === "contact") { const w = +v.everyWeeks || 8, due = addDays(d, w * 7); return toast({ head: `${v.title || "Kontakt"} gemerkt`, sub: `Ich erinnere dich am ${fmt(due)}, dich zu melden` }, undo); }
   const sub = `${verb[0].toUpperCase() + verb.slice(1)} · ${fmt(d)}${v.time ? `, ${v.time}` : ""}${v.gcal && gWritable() ? " · auch in Google" : ""}`;
   toast({ head: v.title || "Termin", sub }, undo, null, { lbl: "Anzeigen", fn: () => showDay(d) }); }
@@ -7748,7 +7755,7 @@ renderAll();
     (document.querySelector("header.top") ? document.querySelector("header.top").insertAdjacentHTML.bind(document.querySelector("header.top"), "afterend") : document.body.insertAdjacentHTML.bind(document.body, "afterbegin"))(`<div class="moved" role="note" id="moved-new"><div><b>Neue Adresse: planflink.de</b><span>Deine Termine sind alle da. Bitte melde dich hier einmal neu an. Hattest du die App auf dem Startbildschirm? Dann das alte Symbol löschen und von hier neu hinzufügen. Benachrichtigungen bitte im Menü neu einschalten.</span></div><a href="#" onclick="this.parentNode.remove();return false">Verstanden</a></div>`); }
   if (!APP) document.body.insertAdjacentHTML("afterbegin", `<div class="moved" role="note"><div><b>PlanFlink ist umgezogen</b><span>Die neue App läuft ohne Claude-Konto – mit Google-Anmeldung, als App installierbar. Hier wird nichts mehr weiterentwickelt.</span></div><a href="https://planflink.de/app/" target="_blank" rel="noopener">Zur neuen App →</a></div>`);
   if (APP) { const L = document.querySelector(".mi-legal"); if (L) { L.querySelectorAll("a").forEach(a => a.href = a.href.replace("https://mein-kalender.onrender.com", location.origin).replace("?info&back=1", "?info"));
-      L.insertAdjacentHTML("beforebegin", `<button type="button" class="mi" data-mi id="mi-account"><i class="dotc" style="--c:var(--muted)"></i>Konto<em class="mi-v">${esc((meName || "").split(/\s+/)[0])}</em></button>`); } }
+      ($("mi-admin") || L).insertAdjacentHTML("beforebegin", `<button type="button" class="mi" data-mi id="mi-account"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg><span class="mi-t">Konto<small>Abmelden, Daten, löschen</small></span><em class="mi-v">${esc((meName || "").split(/\s+/)[0])}</em></button>`); } }
   BASE = `data/users/${uid}/k`;      // privater Bereich: nur dieser Nutzer kann ihn lesen und schreiben
   canWrite = true;
   COLL("prefs").doc("profile").onSnapshot(d => { const v = d.exists ? JSON.parse(JSON.stringify(d.data() || {})) : {}; applyProfile(v); profileLoaded = true; maybeSetup(); }, () => { profileLoaded = true; });
@@ -7943,7 +7950,7 @@ async function billLoad(force) {
 const monthKey = () => iso(TODAY).slice(0, 7);
 function renderPlanMenu() {
   const b = $("mi-plan"); if (!b) return; b.hidden = !BILL || BILL.mode === "off";
-  if (BILL && BILL.mode !== "off") b.lastChild.textContent = ` Tarif: ${BILL.plan.label}${BILL.plan.trial ? " (Probezeit)" : ""} · KI ${Math.min(BILL.use.ai, BILL.plan.ai)}/${BILL.plan.ai}${BILL.plan.shared ? " gemeinsam" : ""}`;
+  if (BILL && BILL.mode !== "off") { const v = $("mi-plan-v"); if (v) v.textContent = `${BILL.plan.label}${BILL.plan.trial ? " (Probezeit)" : ""}`; const sm = b.querySelector(".mi-t"); if (sm) sm.innerHTML = `Tarif<small>KI-Aktionen ${Math.min(BILL.use.ai, BILL.plan.ai)} von ${BILL.plan.ai}${BILL.plan.shared ? " gemeinsam" : ""} genutzt</small>`; }
 }
 addEventListener("mk-quota", e => {
   const q = e.detail || {}; if (!BILL) { billLoad(true); return; }

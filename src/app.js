@@ -350,8 +350,8 @@ let weekStart = monday(TODAY < START ? START : TODAY > END ? END : TODAY);
 let selDay = null, moving = null, sheetMode = null, sheetCtx = null;
 
 // =================== Anzeigen (ein-/ausblenden) ===================
-const SHOW_DEF = { be: true, st: true, both: true, hol: true, br: true, own: true, bday: true, season: true, bundle: true, full: false, hide: [] };   // hide: Arten, die nicht im Kalender stehen (Erinnerungen kommen trotzdem)
-let SHOW = (() => { try { const v = { ...SHOW_DEF, ...JSON.parse(store.get("ft-show") || "{}") }; if (!store.get("ft-show-v2")) { if (Array.isArray(v.hide) && v.hide.length === 1 && v.hide[0] === "deadline") v.hide = []; store.set("ft-show-v2", "1"); } return v; } catch { return { ...SHOW_DEF }; } })();   /* Fristen früher standardmäßig ausgeblendet */
+const SHOW_DEF = { be: true, st: true, both: true, hol: true, br: true, own: true, bday: true, season: true, bundle: true, full: false, hide: ["deadline"] };   // hide: Arten, die nicht im Kalender stehen (Erinnerungen kommen trotzdem)
+let SHOW = (() => { try { const v = { ...SHOW_DEF, ...JSON.parse(store.get("ft-show") || "{}") }; return v; } catch { return { ...SHOW_DEF }; } })();   /* Fristen früher standardmäßig ausgeblendet */
 function tintOf(d) {
   if (!d) return "";
   if (jointOn() && (winOf(d.dt) || d.allF)) return "tog";
@@ -5529,6 +5529,7 @@ function applyTheme() {
 let toastT;
 // Rückmeldung nach dem Eintragen: was, wann, wohin – mit Sprung zum Tag
 function savedToast(v, verb, undo) { const d = parseIso(v.from); if (!d) return toast(verb[0].toUpperCase() + verb.slice(1), undo);
+  if (v.type === "deadline" && (SHOW.hide || []).includes("deadline")) return toast({ head: `${v.title || "Frist"} gemerkt`, sub: `fällig ${fmt(d)} · steht unter ☰ → Fristen, du wirst rechtzeitig erinnert` }, undo);
   if (v.type === "contact") { const w = +v.everyWeeks || 8, due = addDays(d, w * 7); return toast({ head: `${v.title || "Kontakt"} gemerkt`, sub: `Ich erinnere dich am ${fmt(due)}, dich zu melden` }, undo); }
   const sub = `${verb[0].toUpperCase() + verb.slice(1)} · ${fmt(d)}${v.time ? `, ${v.time}` : ""}${v.gcal && gWritable() ? " · auch in Google" : ""}`;
   toast({ head: v.title || "Termin", sub }, undo, null, { lbl: "Anzeigen", fn: () => showDay(d) }); }
@@ -6106,7 +6107,7 @@ renderAll();
     (document.querySelector("header.top") ? document.querySelector("header.top").insertAdjacentHTML.bind(document.querySelector("header.top"), "afterend") : document.body.insertAdjacentHTML.bind(document.body, "afterbegin"))(`<div class="moved" role="note" id="moved-new"><div><b>Neue Adresse: planflink.de</b><span>Deine Termine sind alle da. Bitte melde dich hier einmal neu an. Hattest du die App auf dem Startbildschirm? Dann das alte Symbol löschen und von hier neu hinzufügen. Benachrichtigungen bitte im Menü neu einschalten.</span></div><a href="#" onclick="this.parentNode.remove();return false">Verstanden</a></div>`); }
   if (!APP) document.body.insertAdjacentHTML("afterbegin", `<div class="moved" role="note"><div><b>PlanFlink ist umgezogen</b><span>Die neue App läuft ohne Claude-Konto – mit Google-Anmeldung, als App installierbar. Hier wird nichts mehr weiterentwickelt.</span></div><a href="https://planflink.de/app/" target="_blank" rel="noopener">Zur neuen App →</a></div>`);
   if (APP) { const L = document.querySelector(".mi-legal"); if (L) { L.querySelectorAll("a").forEach(a => a.href = a.href.replace("https://mein-kalender.onrender.com", location.origin).replace("?info&back=1", "?info"));
-      L.insertAdjacentHTML("beforebegin", `<button type="button" class="mi" data-mi id="mi-account"><i class="dotc" style="--c:var(--muted)"></i>Konto<em class="mi-v">${esc((meName || "").split(/\s+/)[0])}</em></button>`); } }
+      ($("mi-admin") || L).insertAdjacentHTML("beforebegin", `<button type="button" class="mi" data-mi id="mi-account"><svg class="mic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg><span class="mi-t">Konto<small>Abmelden, Daten, löschen</small></span><em class="mi-v">${esc((meName || "").split(/\s+/)[0])}</em></button>`); } }
   BASE = `data/users/${uid}/k`;      // privater Bereich: nur dieser Nutzer kann ihn lesen und schreiben
   canWrite = true;
   COLL("prefs").doc("profile").onSnapshot(d => { const v = d.exists ? JSON.parse(JSON.stringify(d.data() || {})) : {}; applyProfile(v); profileLoaded = true; maybeSetup(); }, () => { profileLoaded = true; });
@@ -6301,7 +6302,7 @@ async function billLoad(force) {
 const monthKey = () => iso(TODAY).slice(0, 7);
 function renderPlanMenu() {
   const b = $("mi-plan"); if (!b) return; b.hidden = !BILL || BILL.mode === "off";
-  if (BILL && BILL.mode !== "off") b.lastChild.textContent = ` Tarif: ${BILL.plan.label}${BILL.plan.trial ? " (Probezeit)" : ""} · KI ${Math.min(BILL.use.ai, BILL.plan.ai)}/${BILL.plan.ai}${BILL.plan.shared ? " gemeinsam" : ""}`;
+  if (BILL && BILL.mode !== "off") { const v = $("mi-plan-v"); if (v) v.textContent = `${BILL.plan.label}${BILL.plan.trial ? " (Probezeit)" : ""}`; const sm = b.querySelector(".mi-t"); if (sm) sm.innerHTML = `Tarif<small>KI-Aktionen ${Math.min(BILL.use.ai, BILL.plan.ai)} von ${BILL.plan.ai}${BILL.plan.shared ? " gemeinsam" : ""} genutzt</small>`; }
 }
 addEventListener("mk-quota", e => {
   const q = e.detail || {}; if (!BILL) { billLoad(true); return; }
