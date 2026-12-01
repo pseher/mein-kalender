@@ -8,9 +8,12 @@ Die Agenten ändern keinen Code, sondern berichten Funde; behoben wird zentral, 
 | erika.md | Erika, 74 – Einsteigerin ohne Technik-Erfahrung |
 | lena.md | Lena – berufstätige Mutter, Familienalltag |
 | max.md | Max – Technik-Tester |
-| dr-daten.md | Dr. Daten – Datenschutz & Sicherheit |
+| dr-daten.md | Dr. Daten – Sicherheitschef: Datenschutz & Sicherheit |
+| sophie-ux.md | Sophie, 36 – UX-Designerin: Gestaltung, Einheitlichkeit, Texte |
 | google-pruefer.md | Google-Prüfer – Blick der Google-OAuth-Prüfung |
 | bernd.md | Bernd, 56 – der Nörgler: Benutzbarkeit aus Sicht eines Skeptikers |
+
+Testwerkzeug: `tools/test/harness.js` (Playwright, alles gemockt – Supabase, Google, KI-Worker), Regressionstest `tools/test/qa.js`. Vorher bauen: `bash src/build-app.sh <repo>`.
 
 Gemeinsame Regeln für alle Rollen:
 - Nur fiktive Namen und Testdaten verwenden, keine echten Personen.
