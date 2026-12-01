@@ -181,6 +181,10 @@ const REPEAT = { none: "einmalig", d1: "täglich", weekly: "wöchentlich", w2: "
 const repSpec = k => ({ weekly: { u: "w", n: 1 }, monthly: { u: "m", n: 1 }, yearly: { u: "y", n: 1 }, every2y: { u: "y", n: 2 } })[k] || (/^([dwmy])(\d{1,3})$/.test(k || "") ? { u: k[0], n: Math.max(1, +k.slice(1)) } : null);
 const REP_U = { d: ["Tag", "Tage"], w: ["Woche", "Wochen"], m: ["Monat", "Monate"], y: ["Jahr", "Jahre"] };
 const repLabel = k => REPEAT[k] || (repSpec(k) ? `alle ${repSpec(k).n} ${REP_U[repSpec(k).u][1]}` : "einmalig");
+// „Jeden Mittwoch“, „Jeden Monat am 4.“ … – für die Detailansicht
+const repSay = e => { const r = e.repeat, wd = WDL[e.a.getDay()];
+  if (r === "weekly") return `Jeden ${wd}`; if (r === "monthly") return `Jeden Monat am ${e.a.getDate()}.`; if (r === "yearly") return `Jedes Jahr am ${e.a.getDate()}. ${MON[e.a.getMonth()]}`; if (r === "daily") return "Jeden Tag";
+  const sp = repSpec(r); if (sp?.u === "w") return sp.n === 1 ? `Jeden ${wd}` : `Alle ${sp.n} Wochen am ${wd}`; return repLabel(r)[0].toUpperCase() + repLabel(r).slice(1); };
 const repStep = (a0, sp, i) => { const k = i * sp.n; if (sp.u === "d") return addDays(a0, k); if (sp.u === "w") return addDays(a0, 7 * k);
   const y = a0.getFullYear() + (sp.u === "y" ? k : 0), m = a0.getMonth() + (sp.u === "m" ? k : 0); return new Date(y, m, Math.min(a0.getDate(), new Date(y, m + 1, 0).getDate())); };
 const REMIND_DEF = { birthday: 20, anniversary: 7, deadline: 7 };
@@ -280,7 +284,7 @@ function expand() {
   OCC.sort((x, y) => x.a - y.a || (x.ev.time || "99").localeCompare(y.ev.time || "99"));
   if (gOn() && EV.some(e => e.gAdopt)) gPullAdopted();
   OCC_ALL = OCC; const HID = new Set(Array.isArray(SHOW.hide) ? SHOW.hide : []); if (HID.size) OCC = OCC_ALL.filter(o => !HID.has(o.ev.type));
-  OCC.forEach(o => { for (let t = o.a; t <= o.b; t = addDays(t, 1)) { const k = iso(t); if (!OIDX.has(k)) OIDX.set(k, []); OIDX.get(k).push(o); } });
+  OCC.forEach(o => { const last = ovn(o) ? o.a : o.b; for (let t = o.a; t <= last; t = addDays(t, 1)) { const k = iso(t); if (!OIDX.has(k)) OIDX.set(k, []); OIDX.get(k).push(o); } });   /* Nachtdienst o. Ä. über Mitternacht: nur am Starttag zeigen */
   groupTrips();
 }
 // ---- Reise bündeln: Hotels, Flüge, Unterkünfte innerhalb einer Reise gehören zur Reise ----
@@ -346,8 +350,8 @@ let weekStart = monday(TODAY < START ? START : TODAY > END ? END : TODAY);
 let selDay = null, moving = null, sheetMode = null, sheetCtx = null;
 
 // =================== Anzeigen (ein-/ausblenden) ===================
-const SHOW_DEF = { be: true, st: true, both: true, hol: true, br: true, own: true, bday: true, season: true, bundle: true, full: false, hide: ["deadline"] };   // hide: Arten, die nicht im Kalender stehen (Erinnerungen kommen trotzdem)
-let SHOW = (() => { try { return { ...SHOW_DEF, ...JSON.parse(store.get("ft-show") || "{}") }; } catch { return { ...SHOW_DEF }; } })();
+const SHOW_DEF = { be: true, st: true, both: true, hol: true, br: true, own: true, bday: true, season: true, bundle: true, full: false, hide: [] };   // hide: Arten, die nicht im Kalender stehen (Erinnerungen kommen trotzdem)
+let SHOW = (() => { try { const v = { ...SHOW_DEF, ...JSON.parse(store.get("ft-show") || "{}") }; if (!store.get("ft-show-v2")) { if (Array.isArray(v.hide) && v.hide.length === 1 && v.hide[0] === "deadline") v.hide = []; store.set("ft-show-v2", "1"); } return v; } catch { return { ...SHOW_DEF }; } })();   /* Fristen früher standardmäßig ausgeblendet */
 function tintOf(d) {
   if (!d) return "";
   if (jointOn() && (winOf(d.dt) || d.allF)) return "tog";
@@ -399,14 +403,16 @@ function weekLayout(ws, maxL) {
   return { items, used: Math.min(lanes.length, maxL), more };
 }
 // Balken einer Woche: mehrtägige Termine und gleiche Einträge an Folgetagen werden zusammengefasst
+// Eintrag mit Uhrzeit, der nur über Mitternacht in den Folgetag reicht (z. B. Nachtdienst 21–6 Uhr)
+function ovn(o) { return !!(o.ev.time && o.ev.endTime && o.ev.endTime <= o.ev.time && dayDiff(o.a, o.b) === 1); }
 function weekBars(wdays, two) {
   const its = [];
   wdays.forEach((dt, c) => {
     if (!dt) return;
     occOn(dt).forEach(o => {
       if (o.part) return;
-      const e = o.ev, timed = !!e.time && sameDay(o.a, o.b), stops = o.parts ? tripStops(o) : [];
-      const name = shortName(e) + (stops.length ? " · " + stops.join(" → ") : o.parts ? ` · ${o.parts.length} Details` : ""), key = name + "|" + colorOf(e) + "|" + (timed ? e.time : "");
+      const e = o.ev, timed = !!e.time && (sameDay(o.a, o.b) || ovn(o)), stops = o.parts ? tripStops(o) : [];
+      const name = shortName(e) + (stops.length ? " · " + stops.join(" → ") : o.parts ? ` · ${o.parts.length} Details` : ""), key = name + "|" + colorOf(e) + "|" + (timed ? e.time : "") + (ovn(o) ? "|" + iso(o.a) : "");
       its.push({ c, key, name, ev: e, o, timed, past: o.b < TODAY });
     });
     const d = dayOf(dt);
@@ -1453,7 +1459,8 @@ function renderList() {
   const words = q.split(/\s+/).filter(Boolean);
   const hay = (...parts) => parts.join(" ").toLowerCase();
   const match = s => words.every(w => s.includes(w));
-  let rows = OCC.filter(o => (past || q || o.b >= TODAY)).map(o => ({ a: o.a, b: o.b, o,
+  const SRC = words.length ? [...OCC_ALL, ...EV.filter(e => e.type === "contact" && e.a).map(e => { const d = addDays(e.a, (+e.everyWeeks || 8) * 7); return { ev: e, a: d, b: d }; })] : OCC;
+  let rows = SRC.filter(o => (past || q || o.b >= TODAY)).map(o => ({ a: o.a, b: o.b, o,
     s: hay(evName(o.ev), o.ev.note, TYPES[o.ev.type].label, o.ev.cal || "", MON[o.a.getMonth()], fmtY(o.a), ageTxt(o)) }));
   if (hol) {
     HOL.forEach(h => { if (h.dt >= START && h.dt <= END) rows.push({ a: h.dt, b: h.dt, fix: `${h.name}${holWhere(h)}`, s: hay(h.name, "feiertag", MON[h.dt.getMonth()]) }); });
@@ -1469,7 +1476,7 @@ function renderList() {
     const mk = `${r.a.getFullYear()}-${r.a.getMonth()}`;
     if (mk !== last) { out += `<h4>${MON[r.a.getMonth()]} ${r.a.getFullYear()}</h4>`; last = mk; }
     if (r.o) { const e = r.o.ev, extra = [timeTxt(e), ageTxt(r.o)].filter(Boolean).join(" · ");
-      out += `<button type="button" class="lr" data-occ="${esc(e.id)}|${iso(r.o.a)}"><span class="dt">${rngTxt(r.a, r.b)}</span><span class="n"><span class="ev-dot ${e.type}"${dotSt(e)}></span><span>${esc(evName(e))}${extra ? `<small>${esc(extra)}</small>` : ""}</span></span></button>`; }
+      out += `<button type="button" class="lr" data-occ="${esc(e.id)}|${iso(r.o.a)}"><span class="dt">${rngTxt(r.a, ovn(r.o) ? r.a : r.b)}</span><span class="n"><span class="ev-dot ${e.type}"${dotSt(e)}></span><span>${esc(evName(e))}${extra ? `<small>${esc(extra)}</small>` : ""}</span></span></button>`; }
     else if (r.tk) out += `<button type="button" class="lr" data-tkedit="${esc(r.tk.id)}"><span class="dt">${rngTxt(r.a, r.b)}</span><span class="n"><span class="lr-ck" aria-hidden="true">☐</span><span>${esc(deUrl(r.tk.title))}<small>Aufgabe${r.a < TODAY ? " · überfällig" : ""}</small></span></span></button>`;
     else out += `<div class="lr fix"><span class="dt">${rngTxt(r.a, r.b)}</span><span class="n"><span>${esc(r.fix)}</span></span></div>`;
   });
@@ -1512,7 +1519,7 @@ function renderFocus() {
   const sec = $("sec-focus"); if (!sec) return;
   if (SHOW.full || (dbState !== "ready" && !EV.length)) { sec.hidden = true; return; }   // auch bei kurzer Verbindungsstörung mit vorhandenen Daten zeigen
   const end = addDays(TODAY, 1), seen = new Set();
-  const ev = OCC.filter(o => !o.part && o.a <= end && o.b >= TODAY && (o.ev.type !== "info" || !!o.ev.time) && !seen.has(o.ev.id + iso(o.a)) && seen.add(o.ev.id + iso(o.a)))
+  const ev = OCC.filter(o => !o.part && o.a <= end && o.b >= TODAY && !seen.has(o.ev.id + iso(o.a)) && seen.add(o.ev.id + iso(o.a)))
     .map(o => ({ k: "ev", d: o.a < TODAY ? TODAY : o.a, o }));
   const tk = TASKS.filter(t => !t.done && t.state !== "no" && t.due && parseIso(t.due) && parseIso(t.due) <= end).map(t => ({ k: "tk", d: parseIso(t.due) < TODAY ? TODAY : parseIso(t.due), t }));
   let rems = []; try { rems = (REMS = buildReminders()).map((r, i) => ({ r, i })); } catch {}
@@ -1567,7 +1574,7 @@ const URLAUB_RE = /\b(urlaub|ferien|holiday|vacation|auszeit)\b/i;
 const cdWhen = n => n <= 0 ? { pre: "", n: n < 0 ? "" : "Heute", unit: "" } : n === 1 ? { pre: "", n: "Morgen", unit: "" } : { pre: "in", n, unit: "Tagen" };
 function next3() {
   const end = addDays(TODAY, 2), seen = new Set();
-  const ev = OCC.filter(o => !o.part && o.a <= end && o.b >= TODAY && (o.ev.type !== "info" || !!o.ev.time) && !seen.has(o.ev.id + iso(o.a)) && seen.add(o.ev.id + iso(o.a)))
+  const ev = OCC.filter(o => !o.part && o.a <= end && o.b >= TODAY && !seen.has(o.ev.id + iso(o.a)) && seen.add(o.ev.id + iso(o.a)))
     .map(o => ({ k: "ev", d: o.a < TODAY ? TODAY : o.a, o, t: evName(o.ev) + (ageTxt(o) ? ` · ${ageTxt(o)}` : ""), c: colorOf(o.ev), run: o.a < TODAY ? `bis ${fmt(o.b)}` : "" }));
   const tk = (typeof TASKS !== "undefined" ? TASKS : []).filter(t => !t.done && t.due && parseIso(t.due) && parseIso(t.due) <= end)
     .map(t => { const d = parseIso(t.due); return { k: "tk", d: d < TODAY ? TODAY : d, t: t.title, id: t.id, late: d < TODAY ? dayDiff(d, TODAY) : 0 }; });
@@ -3139,6 +3146,7 @@ async function doDeleteAccount() {
   catch (e) { btn.disabled = false; btn.textContent = "Endgültig löschen"; $("delacc-err").textContent = "Das hat nicht geklappt – bitte später noch einmal versuchen oder an kontakt@planflink.de schreiben." + (e?.message ? ` (${e.message})` : ""); }
 }
 function openSheet(title, sub, html, mode, ctx) {
+  { const tEl = $("toast"); if (tEl && !tEl.hidden && Date.now() - (window.__toastAt || 0) > 700) tEl.hidden = true; }
   // Zurück-Taste/-Geste des Handys schließt das Fenster statt die App (ein Verlaufseintrag pro offenem Fenster)
   if (sheet.hidden && APP && !history.state?.mkSheet) try { history.pushState({ ...(history.state || {}), mkSheet: 1 }, ""); } catch {}
   $("sheet-title").textContent = title; $("sheet-sub").textContent = sub;
@@ -3186,8 +3194,8 @@ function showDay(dt) {
   const br = BRIDGES.get(d.k); if (br) item("--bridge", esc(br.name), esc(br.note));
   const sb = d.fBE ? FB.get(d.k) : isWE(dt) ? "Wochenende" : d.h && d.h.be ? "Feiertag" : "Schultag";
   const ss = d.fST ? FS.get(d.k) : isWE(dt) ? "Wochenende" : d.h && d.h.st ? "Feiertag" : "Schultag";
-  item(d.fBE ? "--be-strong" : "--line", `${nameA()}: ${sb}`, ""); if (PB) item(d.fST ? "--st-strong" : "--line", `${nameB()}: ${ss}`, "");
-  XST.filter(s => !XHIDE.includes(s)).forEach(s => { const n = FXM[s].get(d.k); items.push(`<li><i style="background:${n ? xColor(s) : "var(--line)"}"></i><div><b>${XNAME[s]}: ${n ? esc(n) : isWE(dt) ? "Wochenende" : "Schultag"}</b></div></li>`); });
+  if (d.fBE) item("--be-strong", `${nameA()}: ${sb}`, ""); if (PB && d.fST) item("--st-strong", `${nameB()}: ${ss}`, "");   /* „Schultag“/„Wochenende“ sagt nichts – nur Ferien zeigen */
+  XST.filter(s => !XHIDE.includes(s)).forEach(s => { const n = FXM[s].get(d.k); if (!n) return; items.push(`<li><i style="background:${n ? xColor(s) : "var(--line)"}"></i><div><b>${XNAME[s]}: ${n ? esc(n) : isWE(dt) ? "Wochenende" : "Schultag"}</b></div></li>`); });
   const w = JOINT.length >= 2 && winOf(dt); if (w) item("--both", `${jointTxt()[0].toUpperCase() + jointTxt().slice(1)} (${JOINT.join(", ")})`, `${winName(w)}: ${rngTxt(w.a, w.b, true)}, ${dayDiff(w.a, w.b) + 1} Tage`);
   const oc = occOn(dt);
   const navQ = e => placeOf(e) || (e.type === "trip" || /hotel|stay at|pension|ferienwohnung|camping/i.test(e.title) ? e.title.replace(/^stay at\s+/i, "") : "");
@@ -3211,7 +3219,7 @@ function remindInfo(o) {
   else if (e.thanks) return "";
   if (!(lead > 0) && e.time && !["birthday", "anniversary", "deadline"].includes(e.type)) { const m = e.remMin === "" || e.remMin === undefined ? (NTP.ev === false ? -1 : +NTP.evLead || 60) : +e.remMin;
     if (m < 0) return e.gcal && e.gEventId ? "nur über Google (deine Standard-Benachrichtigung)" : "keine";
-    return `${remLbl(m)} als Nachricht aufs Handy${ntSub ? "" : " – dafür ☰ → Benachrichtigungen einschalten"}${e.gcal && e.gEventId ? " · zusätzlich Google" : ""}`; }
+    return `${remLbl(m)}${ntSub ? " aufs Handy" : " – Erinnerungen sind auf diesem Gerät noch aus (☰ → Benachrichtigungen)"}`; }
   if (!(lead > 0)) return e.gcal && e.gEventId ? "über Google (deine Standard-Benachrichtigung)" : "";
   const from = addDays(o.a, -lead), n = dayDiff(TODAY, from);
   const when = n > 0 ? `ab ${WDL[from.getDay()].slice(0, 2)} ${p2(from.getDate())}.${p2(from.getMonth() + 1)}. (${lead} Tage vorher${what ? ", " + what : ""})` : o.a >= TODAY ? `läuft schon – steht jetzt unter „Erinnerungen“` : "";
@@ -3313,6 +3321,8 @@ function showEvent(o) {
   const isT = ["trip", "urlaub"].includes(e.type) && !o.part, meta = [];
   const item = (title, sub, m) => (m ? meta : items).push(`<li><i style="background:${colorOf(e)}"></i><div><b>${esc(title)}</b>${sub ? `<div class="note">${esc(sub)}</div>` : ""}</div></li>`);
   item(TYPES[e.type].label + (e.repeat !== "none" ? ` · ${repLabel(e.repeat)}` : ""), ageTxt(o), 1);
+  if (e.repeat && e.repeat !== "none" && !["birthday", "anniversary"].includes(e.type)) item(`🔁 ${repSay(e)}`, e.until ? `bis ${fmtY(parseIso(e.until))}` : "ohne Ende");
+  if (e.type === "contact") { const w = +e.everyWeeks || 8, due = addDays(e.a, w * 7); item(`📞 ${w === 13 ? "Alle 3 Monate" : `Alle ${w} Wochen`} melden`, `nächste Erinnerung ${fmt(due)}`); }
   if (e.who) item(`👤 für ${e.who}`, "");
   const DBL = !(e.legs || []).length && e.note ? dbLegs(e.note, e.from) : [];
   const plan = DBL.length ? tripPlan({ ...o, ev: { ...e, legs: DBL } }).replace("Reiseplan", isT ? "Reiseplan" : "Verbindung") : tripPlan(o);
@@ -3971,7 +3981,7 @@ const TAP_FLOW = { termin: ["was", "wann", "zeit"], info: ["was", "wann"], urlau
   birthday: ["was", "monat", "tag", "jahr"], anniversary: ["was", "monat", "tag", "jahr"], abholen: ["pdir", "pmode", "was", "wann", "zeit", "pwo", "pno"],
   deadline: ["fk", "fdat", "flead", "frenew"], dienst: ["was", "tage", "zeit", "ende"], contact: ["was", "oft"], aufgabe: ["was", "tdue"] };
 const TAP_Q = { termin: "Was steht an?", info: "Woran soll der Kalender erinnern?", urlaub: "Was ist es?", trip: "Wohin geht's?", birthday: "Wer hat Geburtstag?", anniversary: "Welcher Jahrestag?", abholen: "Wen?", dienst: "Welcher Dienst?", aufgabe: "Was ist zu erledigen?", contact: "Mit wem möchtest du in Kontakt bleiben?" };
-const TAP_X = { ort: ["📍", "Wo?"], rep: ["🔁", "Wiederholen"], dauer: ["⏱", "Bis wann?"], notiz: ["📝", "Notiz"], teilen: ["👥", "Teilen"], datei: ["📎", "Datei"] };
+const TAP_X = { ort: ["📍", "Wo?"], rep: ["🔁", "Wiederholen"], dauer: ["⏱", "Wie lange?"], notiz: ["📝", "Notiz"], teilen: ["👥", "Teilen"], datei: ["📎", "Datei"] };
 const TAP_XT = { termin: null, abholen: ["rep", "notiz", "teilen"], urlaub: ["ort", "notiz", "teilen"], trip: ["ort", "notiz", "teilen"], birthday: ["notiz", "teilen"], anniversary: ["notiz", "teilen"], deadline: ["notiz"], dienst: ["notiz"], info: ["rep", "notiz"], contact: ["notiz"], aufgabe: [] };
 const tapTime = () => TAP?.allday || TAP?.hour == null ? "" : `${p2(TAP.hour)}:${p2(TAP.min || 0)}`;
 const tapEnd = () => { const t = TAP; if (!t || t.hour == null || t.allday || !t.dur) return ""; if (/^\d{2}:\d{2}$/.test(t.dur)) return t.dur; const m = t.hour * 60 + (t.min || 0) + +t.dur; return m >= 24 * 60 ? "23:59" : `${p2(Math.floor(m / 60))}:${p2(m % 60)}`; };
@@ -4040,7 +4050,7 @@ function tapErr(msg, focusId) { const el = document.querySelector(".tap .tp-err"
 function tapGo(step) { TAP.hist.push(TAP.step); TAP.step = step; renderTap(); }
 function tapDone() { TAP.step = TAP.hist.pop() || "fertig"; renderTap(); }
 function tapBack() { if (!TAP?.hist.length) return false; TAP.step = TAP.hist.pop(); renderTap(); return true; }
-const xLine = (k, lbl, val) => `<div class="tp-line tp-xl"><button type="button" class="tp-xe" data-tpedit="x-${k}"><span>${lbl}</span><b>${esc(val)}</b></button><button type="button" class="tp-xx" data-tpclr="${k}" aria-label="${lbl} entfernen">✕</button></div>`;
+const xLine = (k, lbl, val) => `<div class="tp-line tp-xl"><button type="button" class="tp-xe" data-tpedit="x-${k}"><span>${lbl}</span><b>${esc(val)}</b></button><button type="button" class="tp-xx" data-tpclr="${k}" aria-label="${lbl} entfernen">entfernen</button></div>`;
 const sLine = (lbl, val, step) => `<button type="button" class="tp-line" data-tpedit="${step}"><span>${lbl}</span><b>${esc(val || "–")}</b><i>ändern</i></button>`;
 // Monatsblatt zum Antippen: Zeitraum (Urlaub, Reise) oder mehrere einzelne Tage (Dienst)
 function tapCal(multi) { const t = TAP, m0 = t.cal, first = (m0.getDay() + 6) % 7, n = new Date(m0.getFullYear(), m0.getMonth() + 1, 0).getDate();
@@ -4068,7 +4078,7 @@ function renderTap() {
   const back = t.hist.length ? `<button type="button" class="link tp-back" id="tp-back">‹ Zurück</button>` : "";
   const own = (ph, val, go = "tp-title-go", id = "tp-title", lbl = "Weiter") => `<div class="tp-own"><input id="${id}" class="in" type="text" placeholder="${esc(ph)}" value="${esc(val || "")}" autocomplete="off"><button type="button" class="btn accent" id="${go}">${lbl}</button></div>`;
   const s = t.step; let body = "";
-  if (s === "art") { const last = store.get("ft-tap-ty"), L = [...TAP_TYPES].sort((a, b) => (b[0] === last) - (a[0] === last));
+  if (s === "art") { const last = store.get("ft-tap-ty"), L = [...TAP_TYPES];
     body = `<h3 class="tp-q">Was möchtest du eintragen?</h3><div class="tp-g tp-wide">${L.map(([k, i, l]) => chip("data-tpty", k, `${i} ${l}`, k === ty)).join("")}</div>
       <details class="tp-mo"><summary>Mehr …</summary><div class="tp-g tp-wide">${TAP_MORE.map(([k, i, l]) => chip("data-tpty", k, `${i} ${l}`, k === ty)).join("")}</div></details>`; }
   else if (s === "was") { const T = tapTitles(); body = `<h3 class="tp-q">${TAP_Q[ty] || "Was steht an?"}</h3>${T.length ? `<div class="tp-g">${T.map(x => chip("data-tpt", x, esc(x), x === t.title)).join("")}</div>` : ""}
@@ -4432,7 +4442,8 @@ ${ASST_DAY ? (ASST_TO ? `Im Kalender gewählter Zeitraum: ${iso(ASST_DAY)} bis $
         if (famGroups().length && ev.type !== "birthday" && gWritable()) { const pick = famPick(ev.title + " " + (ev.note || "")) || famPick($("a-in")?.value || ""); if (pick) ev.gcal = pick; }
         if (SHR_ON() && ev.type !== "birthday") ev.shareTo = [...new Set([...shrPick(ev.title + " " + ($("a-in")?.value || "")), ...autoLs()])]; }
       if (validate(ev)) return null;
-      return { op: a.op, id: a.id, event: ev, nostore: ev.type === "deadline" && (!!a.event?.nostore || ["ausweis", "pass"].includes(ev.fk)), umst: ev.type === "abholen" ? umstClean(a.event?.pick?.umst) : [] };
+      const dup = a.op === "add" ? dupOf(ev) : null;
+      return { op: a.op, id: a.id, event: ev, dup, nostore: ev.type === "deadline" && (!!a.event?.nostore || ["ausweis", "pass"].includes(ev.fk)), umst: ev.type === "abholen" ? umstClean(a.event?.pick?.umst) : [] };
     }).filter(Boolean);
     // Nach dem Lesen: reine Verbindung (Zug, Flug, Bus) erkannt? Dann fragen, wofür sie ist
     const CONN = /\b(ICE|IC|EC|ECE|RE|RB|IRE|S\s?\d|U\s?\d|FLX|Bus|NJ|TGV|LH|EW|FR|U2|OS|LX|TK|KL|AF|BA)\s?\d{1,5}\b|Gleis|Bahnhof|Hbf|Flughafen|Abflug|Ankunft/i;
@@ -4448,6 +4459,14 @@ ${ASST_DAY ? (ASST_TO ? `Im Kalender gewählter Zeitraum: ${iso(ASST_DAY)} bis $
   }
   go.disabled = false; go.textContent = "Termine erkennen";
 }
+// Steht schon fast genau so im Kalender? (gleicher Tag, ähnlicher Titel, gleiche oder keine Uhrzeit) – auch Google-Termine
+function dupOf(ev) {
+  const d = parseIso(ev.from); if (!d) return null;
+  const W = t => new Set(String(t || "").toLowerCase().split(/[^a-zäöüß0-9]+/).filter(w => w.length >= 4));
+  const A = W(ev.title); if (!A.size) return null;
+  return (OIDX.get(iso(d)) || OCC_ALL.filter(o => sameDay(o.a, d))).find(o => { const B = W(evName(o.ev) + " " + o.ev.title);
+    return [...A].some(w => B.has(w)) && (!ev.time || !o.ev.time || ev.time === o.ev.time); }) || null;
+}
 function actHtml(a, i) {
   if (a.op === "task") { const k = a.task, ev = k.ev && EV.find(e => e.id === k.ev);
     return `<label class="act"><input type="checkbox" checked data-act="${i}"><span class="body"><span class="tag add">☑️ Aufgabe</span><b>${esc(k.title)}</b><div class="note">${k.due ? `erledigen bis ${esc(fmtY(parseIso(k.due)))} – steht dann an dem Tag im Kalender` : "ohne Datum – steht in der Aufgabenliste"}${ev ? ` · zu „${esc(ev.title)}“` : ""}</div></span></label>`; }
@@ -4461,7 +4480,8 @@ function actHtml(a, i) {
   const e = a.op === "delete" ? old : a.event, ea = parseIso(e.from), eb = parseIso(e.to) || ea;
   const desc = [rngTxt(ea, eb, true), timeTxt(e), e.repeat && e.repeat !== "none" ? repLabel(e.repeat) : "", e.note, e.place ? "📍 " + e.place : ""].filter(Boolean).join(" · ");
   const was = a.op === "update" && old ? `<div class="note">vorher: ${esc(rngTxt(old.a, old.b, true))}${old.time ? " · " + esc(old.time) : ""}</div>` : "";
-  return `<label class="act"><input type="checkbox" checked data-act="${i}"><span class="body">${tag}<b>${esc(evName(e))}</b><div class="note">${esc(desc)}</div>${was}
+  const dupN = a.op === "add" && a.dup ? `<div class="note act-dup">⚠️ Steht schon im Kalender: ${esc(evName(a.dup.ev))} · ${esc(fmt(a.dup.a))}${a.dup.ev.time ? " " + esc(a.dup.ev.time) : ""} – nur ankreuzen, wenn du ihn doppelt willst</div>` : "";
+  return `<label class="act"><input type="checkbox"${a.dup ? "" : " checked"} data-act="${i}"><span class="body">${tag}<b>${esc(evName(e))}</b><div class="note">${esc(desc)}</div>${was}${dupN}
     ${a.op === "add" && canWrite && gWritable() ? `<div class="act-cal"><span class="note">${isShareCal(a.event.gcal) ? "👪 Geteilt mit:" : "Google:"}</span><select data-acal="${i}" aria-label="Google-Kalender">${gCalOptions(a.event.gcal)}</select></div>` : ""}
     ${a.op === "add" && SHR_ON() && a.event.type !== "birthday" ? (SHR.contacts.length ? `<div class="act-sh"><span class="note">👥 Teilen mit:</span>${shrChips(`data-ash${i}`, a.event.shareTo || [])}</div>`
       : `<div class="act-sh"><span class="note">👥 Mit jemandem teilen? </span><button type="button" class="link" id="mi-share">Person einladen</button></div>`) : ""}
@@ -4491,7 +4511,7 @@ async function applyAssistant() {
     if (files.length && newId && own.some(a => a.op === "add")) setTimeout(() => docUpload({ ...newId.v, id: newId.id, files: [], a: parseIso(newId.v.from), b: parseIso(newId.v.to || newId.v.from) }, files), 400);
     const undoAll = async () => { for (const u of gUndo.reverse()) await u(); if (undoOwn) await undoOwn(); else toast("Rückgängig gemacht"); mcp?.invalidate(GSERVER, "list_events").catch(() => {}); };
     const one = picked.length === 1 && own.length === 1 && own[0].op === "add" && own[0].event ? own[0].event : null;
-    if (one) savedToast(one, "eingetragen", undoAll); else toast(picked.length === 1 ? "Übernommen" : `${picked.length} Änderungen übernommen`, undoAll);
+    if (one) savedToast(one, "eingetragen", undoAll); else toast(picked.length === 1 ? "Übernommen" : picked.every(x => x.op === "add") ? (() => { const L = picked.map(x => x.event), t0 = L[0]?.type, same = L.every(x => x.type === t0); return `${picked.length} ${same && TYPES[t0] ? (t0 === "dienst" ? "Dienste" : t0 === "birthday" ? "Geburtstage" : t0 === "termin" ? "Termine" : "Einträge") : "Einträge"} eingetragen: ${L.map(x => fmt(parseIso(x.from))).join(", ")}`; })() : `${picked.length} Änderungen übernommen`, undoAll);
   }
   catch (e) { btn.disabled = false; btn.textContent = "Übernehmen"; $("a-out").insertAdjacentHTML("beforeend", `<p class="err">${e?.code === "tool_error" ? gErr(e) : writeErr(e)}</p>`); }
 }
@@ -5509,11 +5529,12 @@ function applyTheme() {
 let toastT;
 // Rückmeldung nach dem Eintragen: was, wann, wohin – mit Sprung zum Tag
 function savedToast(v, verb, undo) { const d = parseIso(v.from); if (!d) return toast(verb[0].toUpperCase() + verb.slice(1), undo);
+  if (v.type === "contact") { const w = +v.everyWeeks || 8, due = addDays(d, w * 7); return toast({ head: `${v.title || "Kontakt"} gemerkt`, sub: `Ich erinnere dich am ${fmt(due)}, dich zu melden` }, undo); }
   const sub = `${verb[0].toUpperCase() + verb.slice(1)} · ${fmt(d)}${v.time ? `, ${v.time}` : ""}${v.gcal && gWritable() ? " · auch in Google" : ""}`;
   toast({ head: v.title || "Termin", sub }, undo, null, { lbl: "Anzeigen", fn: () => showDay(d) }); }
 // Meldung oben: t = Text oder { head, sub } (zweizeilig, schmal); zur Seite wegwischbar
 function toast(t, undo, lbl, more) {
-  const el = $("toast"); el.style.transform = ""; el.style.opacity = "";
+  const el = $("toast"); el.style.transform = ""; el.style.opacity = ""; window.__toastAt = Date.now();
   const txt = typeof t === "object" ? `<span class="tt"><b>${esc(t.head)}</b><small>${esc(t.sub)}</small></span>` : `<span>${esc(t)}</span>`;
   const btns = `${more ? `<button type="button" id="toast-more">${esc(more.lbl)}</button>` : ""}${undo ? `<button type="button" id="toast-undo">${esc(lbl || "Rückgängig")}</button>` : ""}`;
   el.innerHTML = more ? `${txt}<span class="tbtns">${btns}</span>` : txt + btns; el.classList.toggle("two", !!more); el.hidden = false;
