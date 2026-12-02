@@ -191,10 +191,12 @@ window.MK_APP = true;
     const api = {
       where: (f, op, v) => collection(path, [...wheres, [f, op, v]]),
       get: fetchAll,
-      onSnapshot(next, onErr) {
-        let off = false; const run = () => fetchAll().then(s => { if (!off) next(s); }).catch(e => { if (!off) onErr?.(e); });
+      onSnapshot(next, onErr) {   // schlägt das Laden fehl (z. B. morgens, Netz/Anmeldung noch nicht bereit): automatisch erneut versuchen
+        let off = false, tm = 0, n = 0; const run = () => { clearTimeout(tm); fetchAll().then(s => { n = 0; if (!off) next(s); }).catch(e => { if (off) return; if (!n) onErr?.(e); tm = setTimeout(run, [2, 5, 10, 30, 60][Math.min(n++, 4)] * 1000); }); };
+        const wake = () => { if (n && !off && document.visibilityState === "visible") run(); };
+        addEventListener("online", wake); document.addEventListener("visibilitychange", wake);
         run(); const stop = live(t, t.owner ? `${t.own}=eq.${t.owner}` : null, run);
-        return () => { off = true; stop(); };
+        return () => { off = true; clearTimeout(tm); removeEventListener("online", wake); document.removeEventListener("visibilitychange", wake); stop(); };
       },
       async add(v) { const id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await api.doc(id).set(v); return { id }; },
       doc(id) {
@@ -209,7 +211,7 @@ window.MK_APP = true;
           async update(patch) { const cur = (await get()).data() || {}; await set({ ...cur, ...clone(patch) }); },
           async delete() { const { error } = await sb.from(t.table).delete().eq("coll", t.coll).eq(t.own, own).eq("id", key); if (error) throw err(error); },
           onSnapshot(next, onErr) {
-            let off = false; const run = () => get().then(s => { if (!off) next(s); }).catch(e => { if (!off) onErr?.(e); });
+            let off = false, tm = 0, n = 0; const run = () => { clearTimeout(tm); get().then(s => { n = 0; if (!off) next(s); }).catch(e => { if (off) return; if (!n) onErr?.(e); tm = setTimeout(run, [2, 5, 10, 30, 60][Math.min(n++, 4)] * 1000); }); };
             run(); const stop = live(t, own ? `${t.own}=eq.${own}` : null, run);
             return () => { off = true; stop(); };
           },

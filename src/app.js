@@ -6117,7 +6117,9 @@ renderAll();
   if (prevUid !== uid) {
     wipeLocal(); store.set("ft-uid", uid);
     if (prevUid) { let n = 0; try { n = +sessionStorage.getItem("ft-wiped") || 0; sessionStorage.setItem("ft-wiped", n + 1); } catch {} if (n < 1) { location.reload(); return; } }
-  } else { try { PROFILE = JSON.parse(store.get("ft-profile") || "null") || {}; } catch {} }
+  } else { try { PROFILE = JSON.parse(store.get("ft-profile") || "null") || {}; } catch {}
+    // letzte bekannte Termine sofort zeigen, bis die Datenbank antwortet (morgens nach dem Aufwachen dauert das manchmal)
+    try { const c = JSON.parse(store.get("ft-evc") || "null"); if (c?.u === uid && Array.isArray(c.d) && !EV.length) { const all = c.d.map(([id, v]) => normalize(id, v)).filter(e => e.a && e.b); MERK = all.filter(e => e.mOnly); EV = all.filter(e => !e.mOnly); renderAll(); } } catch {} }
   if (mcp) initGoogle(); else renderGPill();
   try { const me = await u.me?.(); meName = String(me?.name || "").trim(); } catch {}
   if (APP) { let np = false; try { np = sessionStorage.getItem("mk-newpw") === "1"; } catch {} if (np) setTimeout(showNewPw, 900); }
@@ -6131,7 +6133,7 @@ renderAll();
   BASE = `data/users/${uid}/k`;      // privater Bereich: nur dieser Nutzer kann ihn lesen und schreiben
   canWrite = true;
   COLL("prefs").doc("profile").onSnapshot(d => { const v = d.exists ? JSON.parse(JSON.stringify(d.data() || {})) : {}; applyProfile(v); profileLoaded = true; maybeSetup(); }, () => { profileLoaded = true; });
-  const timer = setTimeout(() => { if (dbState === "loading") { dbState = "error"; renderAll(); } }, 10000);
+  let evcT = 0; const timer = setTimeout(() => { if (dbState === "loading") { dbState = "error"; renderAll(); } }, 10000);
   COLL("prefs").doc("reminders").onSnapshot(d => { const v = d.exists ? JSON.parse(JSON.stringify(d.data() || {})) : {}; REMP = { dismissed: Array.isArray(v.dismissed) ? v.dismissed.map(String) : [], vacation: v.vacation === undefined ? 30 : +v.vacation || 0, vacOver: v.vacOver && typeof v.vacOver === "object" ? v.vacOver : {}, tripDays: v.tripDays === undefined ? 14 : Math.max(0, +v.tripDays || 0) }; renderSoon(); renderUp(); renderStats(); }, () => {});
   COLL("prefs").doc("gifts").onSnapshot(d => { const v = d.exists ? JSON.parse(JSON.stringify(d.data() || {})) : {}; const next = v.lists && typeof v.lists === "object" ? v.lists : {};
     if (JSON.stringify(next) !== JSON.stringify(GIFTS)) { GIFTS = next; renderSoon(); renderUp(); } }, () => {});
@@ -6164,6 +6166,7 @@ renderAll();
     clearTimeout(timer); const first = dbState !== "ready"; dbState = "ready"; if (first) { setTimeout(famSyncEvents, 1500); shrStart(); ntStart(); setTimeout(docsMigrate, 40e3); } shrQueue();
     if (!window.__us) { window.__us = 1; use("app_start"); adminCheck().catch(() => {}); setTimeout(() => { trainStatusLoad(true); trainStatusLoop(); }, 1500); }
     const all = snap.docs.map(doc => normalize(doc.id, doc.data())).filter(e => e.a && e.b); MERK = all.filter(e => e.mOnly); EV = all.filter(e => !e.mOnly); EV_IN = true; docSync();
+    clearTimeout(evcT); evcT = setTimeout(() => { try { store.set("ft-evc", JSON.stringify({ u: uid, d: snap.docs.map(d => [d.id, d.data()]) })); } catch {} }, 1500);
     if (sheetMode === "event" && !$("sheet").hidden && sheetCtx?.id?.startsWith?.("g:")) { const b = document.querySelector("[data-gmerk]"); if (b) { const o = findOcc(sheetCtx.id, sheetCtx.a); if (o) b.textContent = merkBtn(o); } }
     if (moving && !moving.gocc && !EV.some(e => e.id === moving.id)) stopMove();
     renderAll();
