@@ -1121,7 +1121,13 @@ let shrNew = null, shrAcc = null, shrGrp = null;
 // ---- Betreiber-Dashboard (nur für ADMIN_EMAIL im Worker): Nutzung, KI-Tokens, Kosten, Abo-Simulation ----
 const AI_PRICE = { "claude-sonnet-5-5": [2, 10], "claude-haiku-4-5-20251001": [1, 5], "claude-haiku-4-5": [1, 5], "claude-haiku-5-5": [0.1, 0.5], "claude-opus-5-5": [5, 25] };   // $ pro 1 Mio. Tokens (Eingabe, Ausgabe)
 let ADM = null, ADM_FREE = 30;
-async function adminCheck() { if (!APP || !window.mkAdminMe) return; const r = await window.mkAdminMe(); const mi = $("mi-admin"); if (mi) mi.hidden = !r?.admin; }
+// Direkte Adresse planflink.de/app/#admin (oder /admin): Wunsch merken (überlebt die Anmeldung), nach dem Admin-Check Dashboard öffnen
+const ADM_KEY = "mk-admin-open";
+const admWant = () => { if (location.hash !== "#admin") return; try { sessionStorage.setItem(ADM_KEY, "1"); } catch {} history.replaceState(null, "", location.pathname + location.search); };
+if (APP) { admWant(); window.addEventListener("hashchange", () => { if (location.hash === "#admin") { admWant(); if (window.__us) adminCheck().catch(() => {}); } }); }
+async function adminCheck() { if (!APP || !window.mkAdminMe) return; const r = await window.mkAdminMe(); const mi = $("mi-admin"); if (mi) mi.hidden = !r?.admin;
+  let want = false; try { want = sessionStorage.getItem(ADM_KEY) === "1"; sessionStorage.removeItem(ADM_KEY); } catch {}
+  if (want) { if (r?.admin) showAdmin(true); else toast("Das Betreiber-Dashboard ist nur für den Betreiber freigeschaltet."); } }
 let ADM_TAB = "ueb";
 async function showAdmin(reload) {
   if (!ADM || reload) { openSheet("Betreiber-Dashboard", "lädt …", `<p class="note">Zahlen werden geholt …</p>`, "adm"); ADM = await window.mkAdminStats?.().catch(() => null); }
