@@ -60,3 +60,7 @@ function pfHtml(){
  return head+h+`<p class="pf-f">Nur lesen · aus deinem PlanFlink-Konto · Stand ${new Date(PF.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}. Neue Termine legst du in PlanFlink an.</p>`}
 function pfPaint(){const b=document.getElementById('pf-box');if(b)b.innerHTML=pfHtml()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-pfreload]'))pfLoad(true)});
+
+/* Stil (im Büro im <style>-Block):
+.pf{background:var(--pan);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);margin:0 0 14px}.pf-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.pf-r{flex:none;white-space:nowrap;font:inherit;font-size:14px;font-weight:700;border:1px solid currentColor;background:none;color:#1f7a80;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer}.pf-d{margin:12px 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.04em;opacity:.75}.pf-e{display:grid;grid-template-columns:10px 112px 1fr;gap:10px;align-items:start;padding:7px 0;border-top:1px solid light-dark(#e6e2dc,#2f3540)}.pf-e i{width:10px;height:10px;border-radius:50%;margin-top:7px}.pf-e time{font-weight:700;font-variant-numeric:tabular-nums}.pf-e small{display:block;opacity:.75}.pf-n{margin:8px 0}.pf-f{margin:10px 0 0;font-size:13px;opacity:.7}
+*/
