@@ -1,0 +1,26 @@
+# PlanFlink-Kasten im Agenten-Büro
+
+Zeigt im Privathaus des Büros (Raum „Kalender“) die eigenen PlanFlink-Termine für heute und die nächsten 7 Tage. **Nur lesen.** Neue Termine werden weiter in PlanFlink angelegt.
+
+## Woher die Termine kommen
+
+- PlanFlink speichert Termine in Supabase (`vhwajjbrpibdurlovrrz`), Tabelle `public.docs`, Sammlung `coll = 'events'`, eine Zeile pro Termin und Nutzer (`user_id`). Siehe `supabase/schema.sql`.
+- Es gibt keine eigene Termin-Tabelle, darum ist sie in der Tabellenliste nicht zu finden.
+- **Nur Termine:** Die Erinnerungen in PlanFlink werden im Browser aus den Terminen berechnet und nicht gespeichert. Die Arten `contact` (Kontakt halten), `deadline` (Fristen) und `info` (Hinweise) sind wie Erinnerungen und bleiben draußen.
+- Wiederholungen (jährlich, wöchentlich, alle N Wochen/Monate, n-ter Wochentag) werden im Kasten so aufgelöst wie in PlanFlink.
+- **Nicht dabei:** Termine, die PlanFlink nur live aus Google Kalender anzeigt. Die holt die App im Browser mit dem Google-Login, sie liegen nicht in der Datenbank.
+
+## Wie der Zugriff geregelt ist (Marek)
+
+| Punkt | Regelung |
+|---|---|
+| Schlüssel | Keiner im Browser. Das Büro fragt über den Supabase-Connector von claude.ai mit Peters eigener Anmeldung; der Token bleibt bei claude.ai. |
+| Wer sieht es | Das Büro-Artifact ist privat (nur Peter). Andere Betrachter bekommen keinen Connector (`null`). |
+| Welches Konto | Feste Nutzer-ID im Büro (`PF_UID`, nicht im Repo). Die Abfrage filtert `user_id = PF_UID` und `coll = 'events'`. |
+| Nur lesen | Eine feste `SELECT`-Abfrage, nur geprüfte Datumswerte (JJJJ-MM-TT) und eine geprüfte UUID werden eingesetzt. Nichts wird geschrieben. |
+| Felder | Nur Titel, Art, Datum, Uhrzeit, Wiederholung, Ort, Geburtsjahr. Keine Notizen, Dateien, Packlisten oder Freigaben. |
+| Rest-Risiko | Der Supabase-Connector selbst darf mehr als lesen (das gilt schon für die Datenleitungen im Büro). Technisch auf „nur lesen, nur ein Konto“ begrenzen ginge über eine eigene Datenbank-Funktion mit eigener Rolle. Das wäre eine Datenbank-Änderung, also nur nach Peters Ja. |
+
+## Einbau
+
+`planflink-kasten.js` kommt in das Haupt-Skript des Büros (vor dem Klick-Handler `data-privgo`). Der Raum „Kalender“ zeigt dann `<div id="pf-box">` und ruft `pfLoad()`. `PF_UID` wird im Büro auf Peters PlanFlink-Nutzer-ID gesetzt. Das Büro nutzt die vorhandenen Helfer `srcSql`, `esc` und `MCP` (Supabase-Connector `execute_sql`, schon freigegeben).
