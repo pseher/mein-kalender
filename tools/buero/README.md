@@ -35,3 +35,7 @@ Steht im Raum „Kalender“ unter den Terminen: zuerst überfällige (rot), dan
 - Aufgaben, die später als in 7 Tagen fällig sind, werden nicht gezeigt.
 
 Einbau: Datei nach `planflink-kasten.js` in das Haupt-Skript, Stil aus dem Kommentar am Dateiende in den `<style>`-Block. In `privSheet()` nach `<div id="pf-box" …>` ein `<div id="pf-tk" class="pf">${pfTkHtml()}</div>` ergänzen und neben `pfLoad()` auch `pfTkLoad()` rufen.
+
+**Kleiner Fix am Termin-Kasten:** Ein mehrtägiger Termin mit Uhrzeit zeigte an den Folgetagen wieder die Startzeit (z. B. „12:00“). Jetzt steht dort „läuft · bis …“. Im Büro erst nach Peters Ja.
+
+Beim Einbau den gelben Hinweis im Raum „Kalender“ anpassen, z. B. „Termine und offene Aufgaben, nur lesen. Google-Termine fehlen noch.“
