@@ -24,3 +24,18 @@ Zeigt im Privathaus des Büros (Raum „Kalender“) die eigenen PlanFlink-Termi
 ## Einbau
 
 `planflink-kasten.js` kommt in das Haupt-Skript des Büros (vor dem Klick-Handler `data-privgo`). Der Raum „Kalender“ zeigt dann `<div id="pf-box">` und ruft `pfLoad()`. `PF_UID` wird im Büro auf Peters PlanFlink-Nutzer-ID gesetzt. Das Büro nutzt die vorhandenen Helfer `srcSql`, `esc` und `MCP` (Supabase-Connector `execute_sql`, schon freigegeben).
+
+## Block „Offene Aufgaben“ (`aufgaben-kasten.js`)
+
+Steht im Raum „Kalender“ unter den Terminen: zuerst überfällige (rot), dann heute und die nächsten 7 Tage. Nur lesen, abgehakt wird in PlanFlink. Es gelten dieselben Zugriffsregeln wie oben, mit `coll = 'tasks'`; gelesen werden nur Titel und Fälligkeit.
+
+- `done`: erledigt. `state`: normalerweise leer, `"no"` = abgelehnter Aufgaben-Vorschlag, bleibt nur gespeichert, damit er nicht wiederkommt. Beides zählt nicht als offen.
+- `fixed`: wird beim Anlegen immer auf `true` gesetzt und in der App nirgends ausgewertet. Für den Block ohne Bedeutung.
+- Ohne Datum: eingeklappt unter „Irgendwann“. `PF_TK_OHNE = false` lässt sie weg.
+- Aufgaben, die später als in 7 Tagen fällig sind, werden nicht gezeigt.
+
+Einbau: Datei nach `planflink-kasten.js` in das Haupt-Skript, Stil aus dem Kommentar am Dateiende in den `<style>`-Block. In `privSheet()` nach `<div id="pf-box" …>` ein `<div id="pf-tk" class="pf">${pfTkHtml()}</div>` ergänzen und neben `pfLoad()` auch `pfTkLoad()` rufen.
+
+**Kleiner Fix am Termin-Kasten:** Ein mehrtägiger Termin mit Uhrzeit zeigte an den Folgetagen wieder die Startzeit (z. B. „12:00“). Jetzt steht dort „läuft · bis …“. Im Büro erst nach Peters Ja.
+
+Beim Einbau den gelben Hinweis im Raum „Kalender“ anpassen, z. B. „Termine und offene Aufgaben, nur lesen. Google-Termine fehlen noch.“

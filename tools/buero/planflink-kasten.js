@@ -52,8 +52,8 @@ function pfHtml(){
  const lbl=d=>{const n=pfDiff(today,d);return n===0?'Heute':n===1?'Morgen':`${WD[d.getDay()]}, ${d.getDate()}. ${MO[d.getMonth()]}`};
  let h='',last='';
  for(const r of PF.rows){const k=pfIso(r.s);if(k!==last){h+=`<h4 class="pf-d">${esc(lbl(r.s))}</h4>`;last=k}
-  const zeit=r.time?(r.endTime?`${r.time}–${r.endTime}`:r.time):(pfDiff(r.s,r.en)>0?(r.lauf?'läuft':'ab heute'):'ganztägig');
-  const bis=pfDiff(r.s,r.en)>0?` · bis ${r.en.getDate()}.${r.en.getMonth()+1}.`:'';
+  const zeit=r.lauf?'läuft':r.time?(r.endTime?`${r.time}–${r.endTime}`:r.time):(pfDiff(r.s,r.en)>0?'ab heute':'ganztägig');
+  const bis=pfDiff(r.s,r.en)>0||r.lauf?` · bis ${r.en.getDate()}.${r.en.getMonth()+1}.`:'';
   const alt=r.type==='birthday'&&+r.birthYear>1900?` · wird ${r.s.getFullYear()-r.birthYear}`:'';
   h+=`<div class="pf-e"><i style="background:${PF_COL[r.type]||'#1f7a80'}"></i><time>${esc(zeit)}</time><span><b>${esc(r.title||'(ohne Titel)')}</b><small>${esc((PF_TYP[r.type]||'Termin')+alt+bis+(r.place?' · '+r.place:''))}</small></span></div>`}
  if(!PF.rows.length)h='<p class="pf-n">Keine Termine in den nächsten 7 Tagen.</p>';
